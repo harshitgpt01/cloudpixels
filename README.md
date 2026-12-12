@@ -10,7 +10,7 @@ Use CPython 3.14.10. In PowerShell from a clean checkout, use the full path to p
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider
 ```
 
 On Linux use python3.14 and .venv/bin/python. Tests use synthetic images and require no AWS account. Runtime packages are pinned separately from test tools. Keep local fixtures and unredacted evidence under .local/ and evidence/raw/ respectively.
@@ -18,3 +18,16 @@ On Linux use python3.14 and .venv/bin/python. Tests use synthetic images and req
 The worker package owns image processing. Queue polling and AWS adapters belong in separate modules at M4. Terraform will own infrastructure and releases. API and UI work follows the academic pipeline.
 
 Do not deploy from this checkout. AWS identity, cost coverage and production readiness are unverified. See [project rules](AGENTS.md) for approval requirements.
+
+## Container test
+
+With a running Linux Docker engine, build and exercise the test stage locally.
+
+```powershell
+docker build --target test -t cloudpixels-engine-test .
+docker run --rm --network none --memory 768m --cpus 1 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges cloudpixels-engine-test
+```
+
+The memory limit is a proposed test budget. The runtime stage contains the transform library only. It needs the M4 SQS entry point before deployment. The base tag still needs digest verification.
+
+The transform accepts at most 10,000,000 bytes and 25,000,000 pixels. Pass a tuple of integer bounds for one optional custom output. The caller must enforce the byte limit while reading the object and handle invalid inputs separately from transient errors.

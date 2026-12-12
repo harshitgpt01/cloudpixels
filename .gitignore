@@ -25,3 +25,4 @@ crash*.log
 .vscode/
 .local/
 evidence/raw/
+pytest-cache-files-*/

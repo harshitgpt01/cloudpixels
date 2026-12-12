@@ -1,0 +1,1 @@
+"""CloudPixels worker."""

@@ -1,6 +1,6 @@
 ﻿# CloudPixels | Approved specification
 
-UC15 — Event-Driven, Scalable Image Processing Microservice  
+UC15 — Event-Driven, Scalable Image Processing Microservice
 Units 1, 4, 5 · CO1, CO4, CO5
 
 Users upload photos and receive thumbnails asynchronously. Queue depth controls worker capacity. The six academic requirements and five submission artifacts are fixed. Beyond these, only the decisions below are approved. See PROJECT_STATUS.md for implementation and evidence.
