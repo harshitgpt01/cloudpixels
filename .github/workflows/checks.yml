@@ -1,6 +1,7 @@
 name: CloudPixels checks
 
 on:
+  workflow_call:
   pull_request:
     branches: [main]
   push:
@@ -10,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.event.pull_request.number || github.ref }}
+  group: checks-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,6 +23,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test deployment gates offline
+        run: python3 -m unittest discover -s ci
       - name: Validate workflows
         working-directory: ${{ runner.temp }}
         run: |

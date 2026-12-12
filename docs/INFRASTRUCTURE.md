@@ -1,6 +1,6 @@
 # CloudPixels infrastructure review
 
-Local design only. No plan or deployment is authorized. These modules still need deployment roots with an explicit Mumbai provider, an approved account allowlist, temporary credentials, state locking and a separate deployment role. Keep machine-specific configuration, state and plans outside Git. Do not use the default profile for this project.
+Local design only. No plan or deployment is authorized. Each stage includes an opt-in Mumbai backend template with account restrictions and state locking. See the [release runbook](RELEASE.md) for temporary credentials, optional identity provider setup and the separate deployment role. Keep machine-specific configuration, state and plans outside Git. Do not use the default profile for this project.
 
 ## Proposed sequence for review
 
@@ -9,7 +9,7 @@ Local design only. No plan or deployment is authorized. These modules still need
 3. **Foundation** — [Pipeline](../infra/pipeline) creates the image buckets, notification, queues, jobs table, network, roles and cluster. A null release skips image lookup, logging, task definition and service. Do not upload fixtures before the consumer and test budget are approved.
 4. **Worker release** — Explicitly select an existing repository digest and approved log retention. The configuration looks up the digest in ECR and initializes a Fargate service at zero. Terraform owns revisions. M5 scaling must own subsequent desired counts. Once released, **omitting the release would propose deletion** of the service and logs. Reject such plans outside separately reviewed cleanup. Roll back by reviewing a release with the previous digest. A zero-task service cannot demonstrate health without an approved canary.
 
-Each stage needs current identity, owner authorization, verified zero personal exposure and review of the exact plan, costs, risks and cleanup. Stop on any changed plan. No CI release or automatic teardown is configured.
+Each stage needs current identity, owner authorization, verified zero personal exposure and review of the exact plan, costs, risks and cleanup. Stop on any changed plan. Manual CD is disabled by default. There is no automatic teardown.
 
 ## Review points
 

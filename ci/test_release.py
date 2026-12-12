@@ -1,0 +1,138 @@
+import hashlib
+import json
+import os
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+import release as r
+
+
+class Gates(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime.now(timezone.utc)
+        self.sha = "a" * 40
+        self.a = dict(operation="rollout", commit=self.sha, run_id="7", region=r.REGION,
+                      account="123456789012", name="cloudpixels-demo", owner_approved=True,
+                      user_approved=True, eligible=True, no_upgrade=True, zero_personal_cost=True,
+                      cleanup_and_risks_reviewed=True, estimated_usd="1", max_total_usd="2",
+                      expires=(self.now + timedelta(minutes=30)).isoformat(),
+                      cleanup_by=(self.now + timedelta(days=1)).isoformat(),
+                      credits_expire=(self.now + timedelta(days=2)).isoformat(),
+                      image_commit=self.sha, digest="sha256:" + "b" * 64,
+                      version="v1", plan_sha256=hashlib.sha256(b"reviewed").hexdigest())
+        env = patch.dict(os.environ, GITHUB_RUN_ID="7", GITHUB_SHA=self.sha, OP="rollout",
+                         GITHUB_REPOSITORY=r.REPO, GITHUB_REF="refs/heads/main", GITHUB_RUN_ATTEMPT="1")
+        env.start()
+        self.addCleanup(env.stop)
+        self.name = self.a["name"] + "-worker"
+        self.image = r.repository(self.a) + "@" + self.a["digest"]
+        old = dict(family=self.name, container_definitions=json.dumps([dict(name="worker", image="old")]))
+        new = dict(old, container_definitions=json.dumps([dict(name="worker", image=self.image)]))
+        service = dict(name=self.name, cluster="arn:aws:ecs:ap-south-1:123456789012:cluster/" + self.name)
+        self.task = dict(actions=["create", "delete"], before=old, after=new, after_unknown={})
+        self.service = dict(actions=["update"], before=service, after=service.copy(),
+                            after_unknown={"task_definition": True})
+        self.plan = dict(terraform_version="1.15.8", complete=True, applyable=True,
+                         variables={"approved_account": {"value": self.a["account"]},
+                                    "name": {"value": self.a["name"]},
+                                    "release": {"value": {"digest": self.a["digest"]}}},
+                         resource_changes=[
+                             dict(address="aws_ecs_task_definition.worker[0]", change=self.task),
+                             dict(address="aws_ecs_service.worker[0]", change=self.service)])
+
+    def test_approval(self):
+        r.approve(self.a, "rollout", self.sha, self.now)
+        for key, value in dict(user_approved="true", owner_approved=False, eligible=False,
+                               zero_personal_cost=1, expires=self.now.isoformat(), run_id="8",
+                               account="root", version="null", region="us-east-1", max_total_usd="0",
+                               image_commit="c"*40, plan_sha256="bad", commit="d"*40).items():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                r.approve(dict(self.a, **{key: value}), "rollout", self.sha, self.now)
+
+    def test_rollback(self):
+        a = dict(self.a, operation="rollback", image_commit="d"*40, previously_verified=False)
+        with self.assertRaises(ValueError):
+            r.approve(a, "rollback", self.sha, self.now)
+        r.approve(dict(a, previously_verified=True), "rollback", self.sha, self.now)
+
+    @patch("release.github")
+    def test_protected_main(self, get):
+        branch = dict(protected=True, commit=dict(sha=self.sha))
+        rule = dict(type="required_reviewers", prevent_self_review=True, reviewers=["reviewer"])
+        env = dict(protection_rules=[rule], deployment_branch_policy=dict(custom_branch_policies=True))
+        policies = dict(total_count=1, branch_policies=[dict(name="main", type="branch")])
+        get.side_effect = [branch, env, policies]
+        r.protected("publish", self.sha)
+        for responses in ([dict(branch, protected=False)], [branch, env, dict(policies, total_count=2)],
+                          [branch, dict(env, protection_rules=[])], [dict(branch, commit=dict(sha="other"))]):
+            get.side_effect = responses
+            with self.assertRaises(ValueError):
+                r.protected("publish", self.sha)
+
+    @patch("release.protected")
+    @patch("release.aws")
+    def test_live(self, aws, protected):
+        identity = dict(Account=self.a["account"], Arn="arn:aws:sts::123456789012:assumed-role/cloudpixels-demo-deployer/cp-7")
+        plan = dict(accountId=self.a["account"], accountPlanType="FREE", accountPlanStatus="ACTIVE",
+                    accountPlanRemainingCredits=dict(unit="USD", amount=3),
+                    accountPlanExpirationDate=self.a["credits_expire"])
+        aws.side_effect = [identity, plan]
+        r.live(self.a)
+        for replies in ([dict(identity, Arn="root")], [identity, dict(plan, accountPlanType="PAID")],
+                        [identity, dict(plan, accountPlanRemainingCredits=dict(unit="USD", amount=1))]):
+            aws.side_effect = replies
+            with self.assertRaises(ValueError):
+                r.live(self.a)
+
+    def test_only_image_changes(self):
+        self.service["after_unknown"]["network_configuration"] = [{"subnets": [False, False]}]
+        r.review(self.plan, self.a)
+        self.service["after_unknown"]["network_configuration"] = [{"subnets": [True]}]
+        with self.assertRaises(ValueError):
+            r.review(self.plan, self.a)
+        del self.service["after_unknown"]["network_configuration"]
+        with self.assertRaises(ValueError):
+            r.review(dict(self.plan, resource_drift=[{}]), self.a)
+        with self.assertRaises(ValueError):
+            r.review(self.plan, dict(self.a, digest="wrong"))
+        for change, field in [(self.task, "task_role_arn"), (self.service, "desired_count")]:
+            change["after"][field] = "unexpected"
+            with self.assertRaises(ValueError):
+                r.review(self.plan, self.a)
+            del change["after"][field]
+        self.plan["resource_changes"].append(dict(address="other", change=dict(actions=["delete"])))
+        with self.assertRaises(ValueError):
+            r.review(self.plan, self.a)
+
+    @patch("release.live")
+    @patch("release.digest")
+    @patch("release.command")
+    @patch("release.aws")
+    def test_saved_plan_only(self, aws, command, digest, live):
+        digest.return_value = self.a["digest"]
+        def run(*args):
+            if "get-object" in args:
+                Path(args[-1]).write_bytes(b"reviewed")
+            if "show" in args:
+                return json.dumps(self.plan)
+        command.side_effect = run
+        aws.side_effect = [dict(services=[dict(taskDefinition="worker:2", runningCount=0)]),
+                           dict(taskDefinition=dict(family=self.name, revision=2,
+                                                    containerDefinitions=[dict(image=self.image)]))]
+        with self.assertRaises(ValueError):
+            r.deploy(dict(self.a, plan_sha256="0"*64))
+        self.assertEqual(command.call_count, 1)
+        with patch("builtins.print"):
+            r.deploy(self.a)
+        applied, = [c.args for c in command.call_args_list if "apply" in c.args]
+        self.assertTrue(applied[-1].endswith("release.tfplan"))
+        self.assertEqual(live.call_count, 3)
+
+    @patch("release.live")
+    @patch("release.digest", return_value="sha256:" + "1"*64)
+    @patch("release.command", return_value=b"digest: sha256:" + b"2"*64)
+    def test_publish_mismatch(self, command, digest, live):
+        with self.assertRaises(ValueError):
+            r.publish(dict(self.a, operation="publish"))

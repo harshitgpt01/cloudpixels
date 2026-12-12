@@ -1,6 +1,6 @@
 # CloudPixels | Session handoff
 
-**13 December 2026 | M0 approved | M2–M5 local checks passed | M8 worker scan passed locally | AWS verification pending**
+**13 December 2026 | M0 approved | M2–M5 local checks passed | M8 hosted CI passed | CD tested offline | AWS deployment pending**
 
 Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. No release, deployment, spending or push approval.
 
@@ -8,7 +8,7 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 - User approved M0 and recommendations, including deferring AWS verification to M1 and prioritizing A1-A6 and submission artifacts before M6-M7. Preserve the independent academic pipeline. Production readiness is now an explicit goal. Proposed release gates still need evidence and owner decisions.
 - Use CPython 3.14.10 with pinned wheels and a digest-pinned slim base. Interpret 10 MB as decimal bytes. Keep 768 MiB as a local test budget pending measurements with the full worker.
-- Stay local. Personal Free Tier and credits are user-reported. Account ownership, plan, eligibility, expiry, remaining credit and worst-case cost remain unverified. No AWS change or test while personal charges are possible.
+- Stay local. Read-only inspection confirmed an active Free plan, positive USD credit and plan expiry beyond the exam. Ownership, service eligibility, credit expiry and total exposure through cleanup remain open. No AWS change or test while personal charges are possible.
 
 ## Evidence
 
@@ -55,13 +55,21 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - The project profile authenticated in Mumbai. The AWS Free Tier API returned an active Free plan for the same account with balance and expiry fields. No private values retained. Temporary role, account ownership, service eligibility, exposure and safe cleanup remain unverified. No cloud writes or load tests.
 - Added a default-off publisher role design scoped to an immutable GitHub repository and environment subject and one ECR repository. Registry validation and all six local Terraform mock tests passed, including account, wildcard and audience rejection. No real OIDC trust or deployment created. See [delivery review](DELIVERY.md).
 
+## Release preparation, 13 December 2026
+
+- Added [manual CD](RELEASE.md), disabled by default. Separate approvals isolate publication from promotion. Promotion reuses an exact private saved plan and rejects unrelated changes. Initial provisioning, IAM, first service creation, canary, scaling and cleanup stay separate.
+- Local checks passed with 70 worker cases, 7 release tests, actionlint, Terraform formatting and validation, 19 AWS mock runs (5 bootstrap, 8 registry, 6 pipeline), and validation of all three backend templates in isolated copies. The previous hosted run below predates this workflow.
+- Read-only inspection succeeded. Delegated deployment access, the GitHub issuer, main protection and protected deployment environments are unavailable. No live plan, AWS changes, release, load or scaling evidence. Need a verified owner, independent reviewer, zero-spend evidence and exact plan approvals before activation.
+
 ## Resume here
 
-1. M8 needs a hosted run with the Linux checksum fix and review of branch and environment controls. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
-2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
-3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
+1. M8 hosted CI passed. Review branch protection, environment approvals and rollback controls next. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
+2. M3 needs authorized live verification of backend locking and scoped access. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
+3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. Hosted CI evidence exists. Live CD and AWS scaling evidence remain open.
 
 ## Sharing preparation
+
+13 December 2026. User authorized pushing 1fbdf12 and 301587a. Verified public main at 301587a. [Hosted run 49038644937](https://github.com/harshitgpt01/cloudpixels/actions/runs/49038644937) passed all three jobs. Gitleaks reported no leaks. All 70 worker tests passed in 3.72 s, runtime checks passed and Trivy passed the high and critical gate. Terraform validated all three stages and passed 14 mock tests (2 bootstrap, 6 registry, 6 pipeline). No AWS deployment or image publication.
 
 13 December 2026. User authorized the eight-commit push to 2ace8c5. [Hosted run 49011330634](https://github.com/harshitgpt01/cloudpixels/actions/runs/49011330634) passed source and worker, including 70 tests in 4.87 s, runtime checks and Trivy. Terraform failed after read-only initialization because the unpacked AWS provider lacked a Linux checksum. Verified HashiCorp signatures for linux_amd64 and windows_amd64 using Terraform 1.15.8 providers lock. Added only the Linux h1 checksum to each of the three identical provider locks. Provider version stays at 6.75.0. A clean local Linux container passed read-only initialization, validation and 10 mock tests across all stages. Keep both platforms when updating the locks. No AWS deployment.
 
