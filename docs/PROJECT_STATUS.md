@@ -45,7 +45,7 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
-1. Restore disk headroom and check Docker health before more builds. Continue M8 with a patched runtime, rescan and constrained tests. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
+1. Docker storage recovered. Continue M8 with a patched runtime, rescan and constrained tests. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
 2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
 
@@ -66,3 +66,7 @@ C: still had 3 MiB free. Docker 29.8.2 responded but reading the existing worker
 ## D drive verification, 12 December 2026
 
 Clean tracked export of 84bd788 under .local/d-verify-84bd788 with virtual environment, temp files and reports on D:. pip check, 70 pytest cases (6.63 s), offline duplicate demo, actionlint, recursive Terraform formatting, validation and 10 mocked runs passed. Used locked local provider files without new signature authentication. Gitleaks found no leaks in 24 commits. Offline Trivy on the existing archive still failed with 61 high findings across 20 IDs. Docker virtual disks remain on C:, which reported zero available bytes during checks. No live container test or migration. Restore system disk headroom and Docker storage health before a fresh build and scan.
+
+## Docker storage recovery, 12 December 2026
+
+Relocated the Docker data disk after shutdown and verified both copies against the original by SHA-256. Kept an offline recovery copy. Docker Engine 29.8.2 restarted, opened the existing worker image and passed a network-disabled import check as UID 10001. The rebuilt test stage passed 70 tests in 4.14 s with peak memory of 619237376 bytes under a 768 MiB limit and zero OOM events. Storage recovery does not resolve the prior Trivy findings. No release, cloud changes or push.
