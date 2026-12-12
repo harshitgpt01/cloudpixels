@@ -17,7 +17,7 @@ On Linux use python3.14 and .venv/bin/python. Tests use synthetic images and req
 
 The worker package owns image processing. Queue polling and AWS adapters belong in separate modules at M4. Terraform will own infrastructure and releases. API and UI work follows the academic pipeline.
 
-Do not deploy from this checkout. AWS identity, cost coverage and production readiness are unverified. See [project rules](AGENTS.md) for approval requirements.
+Do not deploy from this checkout. Account ownership, cost coverage and production readiness are unverified. See [project rules](AGENTS.md) for approval requirements.
 
 ## Container test
 
@@ -34,15 +34,21 @@ The transform accepts at most 10,000,000 bytes and 25,000,000 pixels. Pass a tup
 
 ## Local infrastructure checks
 
-Use Terraform 1.15.8 for the [pipeline module](infra/pipeline). Initialization downloads the locked provider. The test file uses a mocked AWS provider for every run, including its simulated apply. No AWS credentials are needed.
+Use Terraform 1.15.8. Review the [infrastructure stages and release risks](docs/INFRASTRUCTURE.md). Initialization downloads the locked provider. All test runs use a mocked AWS provider, including simulated applies. No AWS credentials are needed.
 
 ```powershell
-terraform -chdir=infra/pipeline init -backend=false -input=false
-terraform -chdir=infra/pipeline fmt -check
-terraform -chdir=infra/pipeline validate
-terraform -chdir=infra/pipeline test
+foreach ($stage in 'bootstrap','registry','pipeline') {
+    terraform "-chdir=infra/$stage" init -backend=false -input=false -lockfile=readonly
+    if ($LASTEXITCODE) { throw "Initialization failed for $stage" }
+    terraform "-chdir=infra/$stage" fmt -check
+    if ($LASTEXITCODE) { throw "Formatting failed for $stage" }
+    terraform "-chdir=infra/$stage" validate
+    if ($LASTEXITCODE) { throw "Validation failed for $stage" }
+    terraform "-chdir=infra/$stage" test
+    if ($LASTEXITCODE) { throw "Tests failed for $stage" }
+}
 ```
 
 This covers the storage and event configuration for A1, A4 and part of A5. Only the input bucket emits events. S3 lifecycle and DynamoDB TTL handle asynchronous cleanup. The future worker must set `expires_at` in Unix seconds for 30-day metadata retention. The API must separately enforce access deadlines. The 120-second visibility timeout is provisional pending worker measurements and lease renewal tests.
 
-The module has no deployment root or state bootstrap yet. Do not run it against AWS. Mock tests cannot verify delivery, permissions, redrive or scaling in AWS.
+The state bucket module exists. Deployment roots and backend migration remain pending. Do not run it against AWS. Mock tests cannot verify delivery, permissions, redrive or scaling in AWS.

@@ -8,7 +8,7 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 - User approved M0 and recommendations, including deferring AWS verification to M1 and prioritizing A1-A6 and submission artifacts before M6-M7. Preserve the independent academic pipeline. Production readiness is now an explicit goal. Proposed release gates still need evidence and owner decisions.
 - Use CPython 3.14.10 with pinned wheels and a digest-pinned slim base. Interpret 10 MB as decimal bytes. Keep 768 MiB as a local test budget pending measurements with the full worker.
-- Stay local. Personal Free Tier and credits are user-reported. Identity, plan, eligibility, expiry, remaining credit and worst-case cost remain unverified. No AWS change or test while personal charges are possible.
+- Stay local. Personal Free Tier and credits are user-reported. Account ownership, plan, eligibility, expiry, remaining credit and worst-case cost remain unverified. No AWS change or test while personal charges are possible.
 
 ## Evidence
 
@@ -19,13 +19,12 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - M2 bac0e66. Docker Desktop 29.8.2 built the pinned test image. 33 tests passed on Windows (2.52 s) and Linux (3.24 s), including a 25 MP alpha PNG resized to 4096 square and corrupt and oversized inputs. UID 10001, one CPU, read-only root, offline, 32 MiB tmpfs, no swap. Cgroup peak 586592256 of 805306368 bytes with zero OOM events. This measures one synthetic suite only. Scoped pytest discovery to tests after Windows denied access to an old cache directory.
 - M3 37db9bb. Terraform 1.15.8 with signed AWS provider 6.75.0 passed fmt -check, validate and two mock runs for storage, routing, redrive, TTL and wrong-region rejection. Made standard queue types explicit after a null mock default. Proposed 120-second visibility timeout needs M4 measurement. No real plan or apply.
 
+- M1 correction. The default profile failed STS. The cloudpixels profile authenticated in Mumbai. Ownership and temporary credential source still need verification.
+- M3 registry e6199fc, pipeline 51507c7 and bootstrap 924f627. Terraform 1.15.8 fmt -check and validate passed for all three. Eight mock runs passed (2 registry, 4 pipeline, 2 bootstrap), including region, tag rejection, idle foundation, synthetic digest release and private state. The first release test exposed invalid random mock ARNs. Replaced those with synthetic ARN fixtures. The two new stages reused the locally installed AWS 6.75.0 provider with identical lock files and matching executable SHA-256 across all stages. Local mirror initialization did not independently authenticate the signature.
+- Keep the registry independent so foundation tests need no worker image. Log retention has no release default. Proposed 0.5 vCPU and 1 GiB require measurement. See [infrastructure review](INFRASTRUCTURE.md) for state migration, release deletion risk and proposed recovery rules. No AWS calls, real plans, deployments or pushes in this infrastructure session.
+
 ## Resume here
 
-1. Continue local M3 with state bootstrap design, separate ECR stage, network, IAM, logs and ECS foundation. Define abandoned upload and exhausted job reconciliation before M4 synthetic queue tests. No poller yet.
-2. Use --profile cloudpixels explicitly for read-only checks. Confirm intended account and temporary credential source before any deployment. Keep cloud changes and tests blocked pending identity, cost verification, reviewed plans and explicit approval. If coverage fails, seek authorized university funding.
-3. Before production, agree load and latency targets, recovery objectives, retention for logs and the operations owner. For the exam, export verified evidence locally and label all remaining gaps.
-
-
-Live recheck 2026-12-12 21:47 IST. Mumbai STS again returned InvalidClientTokenId for the active CLI credentials. Identity remains blocked pending credential refresh and another read-only check.
-
-Follow-up on 12 December 2026. The failure above applies to the default profile. Read-only Mumbai STS succeeded with --profile cloudpixels. No credential changes needed for this check. Account ownership and cost gates remain open.
+1. Continue locally with M4 synthetic S3 event parsing, duplicate and lease recovery tests. Resolve how abandoned uploads and exhausted attempts are reconciled while the service is idle. The poller and runtime entry point remain absent.
+2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
+3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
