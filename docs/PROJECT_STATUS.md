@@ -51,11 +51,13 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
-1. M8 needs explicit push approval for the local commits and workflow, then hosted CI evidence and review of branch and environment controls. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
+1. M8 needs a hosted run with the Linux checksum fix and review of branch and environment controls. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
 2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
 
 ## Sharing preparation
+
+13 December 2026. User authorized the eight-commit push to 2ace8c5. [Hosted run 49011330634](https://github.com/harshitgpt01/cloudpixels/actions/runs/49011330634) passed source and worker, including 70 tests in 4.87 s, runtime checks and Trivy. Terraform failed after read-only initialization because the unpacked AWS provider lacked a Linux checksum. Verified HashiCorp signatures for linux_amd64 and windows_amd64 using Terraform 1.15.8 providers lock. Added only the Linux h1 checksum to each of the three identical provider locks. Provider version stays at 6.75.0. A clean local Linux container passed read-only initialization, validation and 10 mock tests across all stages. Keep both platforms when updating the locks. No AWS deployment.
 
 12 December 2026. No Git remote at fb373f9. Verified a 38-file tracked snapshot under .local/CloudPixels-fb373f9.zip without Git history. Basic pattern checks found no matching secrets in tracked content. Commit metadata contains a non-noreply address. Confirm destination and explicit push permission before publishing. No invitation sent.
 
