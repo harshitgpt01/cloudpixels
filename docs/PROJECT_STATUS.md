@@ -62,3 +62,7 @@ Verified the supplied GitHub destination and configured origin locally. GitHub r
 ## M8 retry, 12 December 2026 23:43 IST
 
 C: still had 3 MiB free. Docker 29.8.2 responded but reading the existing worker image failed with a containerd I/O error. No rebuild or cleanup attempted. The offline Trivy retry on D: matched the prior image ID and failed the gate again with 61 high findings across 20 IDs, zero critical and 14 entries listing fixes. Report saved under .local/m8-retry.json. Windows passed 70 tests in 3.47 s. Restore C: space and verify Docker storage before rebuilding, rescanning and rerunning constrained tests.
+
+## D drive verification, 12 December 2026
+
+Clean tracked export of 84bd788 under .local/d-verify-84bd788 with virtual environment, temp files and reports on D:. pip check, 70 pytest cases (6.63 s), offline duplicate demo, actionlint, recursive Terraform formatting, validation and 10 mocked runs passed. Used locked local provider files without new signature authentication. Gitleaks found no leaks in 24 commits. Offline Trivy on the existing archive still failed with 61 high findings across 20 IDs. Docker virtual disks remain on C:, which reported zero available bytes during checks. No live container test or migration. Restore system disk headroom and Docker storage health before a fresh build and scan.
