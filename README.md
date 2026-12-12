@@ -25,9 +25,9 @@ With a running Linux Docker engine, build and exercise the test stage locally.
 
 ```powershell
 docker build --target test -t cloudpixels-engine-test .
-docker run --rm --network none --memory 768m --cpus 1 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges cloudpixels-engine-test
+docker run --rm --network none --memory 768m --memory-swap 768m --cpus 1 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges cloudpixels-engine-test python -m tests.container_check
 ```
 
-The memory limit is a proposed test budget. The runtime stage contains the transform library only. It needs the M4 SQS entry point before deployment. The base tag still needs digest verification.
+The check requires cgroup v2, verifies UID 10001 and reports peak memory and OOM events for the suite. The 768 MiB limit is a local test budget. The Python base is pinned by digest. The runtime stage contains the transform library only and needs the M4 SQS entry point before deployment.
 
 The transform accepts at most 10,000,000 bytes and 25,000,000 pixels. Pass a tuple of integer bounds for one optional custom output. The caller must enforce the byte limit while reading the object and handle invalid inputs separately from transient errors.

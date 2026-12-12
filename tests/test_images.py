@@ -81,3 +81,14 @@ def test_pixel_limit():
     assert transform(fixture((5000, 5000)))
     with pytest.raises(InvalidImage, match="megapixels"):
         transform(fixture((5000, 5001)))
+
+
+def test_maximum_transparent_resize():
+    with Image.new("RGBA", (5000, 5000), (10, 20, 30, 77)) as image, BytesIO() as buf:
+        image.save(buf, "PNG")
+        data = buf.getvalue()
+    outputs = transform(data, (4096, 4096))
+    for name, side in [("thumbnail", 300), ("custom", 4096)]:
+        with Image.open(BytesIO(outputs[name])) as out:
+            assert out.size == (side, side)
+            assert out.getpixel((0, 0))[3] == 77
