@@ -1,0 +1,33 @@
+# M8 delivery review
+
+## Checks implemented locally
+
+[CloudPixels checks](../.github/workflows/checks.yml) targets pull requests into main and pushes to main. It grants read-only repository contents access, disables persisted checkout credentials and uses no AWS secrets, OIDC permission, deployment environment or publishing step. There is no cloud release path in this workflow.
+
+| Job | Expected result |
+|---|---|
+| source | Validate Actions YAML with actionlint and scan full fetched Git history with redacted Gitleaks output. SHA-256 checks precede tool extraction. |
+| worker | Build the test image, run pytest offline as a non-root user under the README limits, build the worker and scan its saved image with digest-pinned Trivy. |
+| terraform | Check formatting, initialize without backends using read-only provider locks, validate and run mock tests for bootstrap, registry and pipeline. |
+
+Proposed initial policy enforced by the workflow file means any high or critical vulnerability blocks the worker check, including findings without a fix. Tool or database download failures also fail the job. Review distribution advisories and affected code before changing this policy. A passing workflow becomes a merge requirement only after the repository owner configures and verifies branch rules. No hosted run or required-check enforcement has been verified.
+
+## Current release blockers
+
+The local scan of the existing worker found high-severity reports in Debian packages and pip's bundled Python dependencies. Verify a supported, patched base digest and isolate build tooling from the runtime. Keep the [runtime requirements](../requirements.txt) available for the application. Build and scan again, run the constrained suite and test startup before accepting a replacement. Review the actual saved image rather than inferring its contents from the top-level dependency list.
+
+Keep raw reports, plans, state and image archives out of Git. Record the source revision, platform, scanner version, database timestamp, image digest, tests and sanitized findings when collecting approved evidence. A Docker image ID alone does not identify the registry manifest.
+
+## Proposed release and rollback controls
+
+These controls need approval and implementation before any release. The checks workflow cannot deploy even if every check passes.
+
+1. Protect main and review changes to workflows, roles and Terraform. Require the three checks on the exact release revision. Verify a failing fixture blocks promotion in an isolated PR. Never run untrusted PR code in a privileged release job.
+2. Confirm owner authorization, temporary credential source, intended AWS account and Mumbai region, plan eligibility, expiry, remaining coverage, gross exposure, cleanup and zero personal spend. Block release on missing evidence. Recheck scope before each operation.
+3. Verify [protected environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) support the required reviewers, self-review restrictions and main-only access. Restrict [AWS OIDC trust](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) to the exact repository and environment subject and STS audience. Use separate minimal publisher, planning and deployment permissions. No trust wildcard for forks or branches.
+4. After approval for the exact publication, scan and push the same immutable worker image to the dedicated ECR repository. Resolve and record the registry digest. Verify it belongs to the approved repository and commit.
+5. Generate a private saved Terraform plan with locked state and the approved digest. Bind approval to the account, region, revision, image, cost review and plan checksum. Present the redacted changes to the owner. Reject stale plans, changed inputs, unexpected deletion and unapproved IAM changes. Recheck identity and apply only the reviewed plan after explicit approval.
+6. Record the ECS revision, deployment status and actual running digest. A zero-task service needs an approved canary to demonstrate processing. Correlate a synthetic upload, acknowledgement, decoded result, metadata and eventual drain. Retain a UTC timeline.
+7. To roll back, select a previously verified digest and repeat review and approval for a new plan. Preserve scaling ownership and active work. Verify the same canary and record the outcome. Cleanup needs a separate inventory, cost review and explicit approval.
+
+A6 remains open until there is a real approved release, verified blocked promotion and rollback evidence.

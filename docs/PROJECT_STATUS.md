@@ -36,9 +36,16 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - 09b3156 added opt-in step scaling and a separate DLQ alarm with no notification action. Terraform fmt -check, validate and six pipeline mock runs passed. A first boundary check compared unlike Terraform collection types. It now compares the single matching adjustment with the expected number, or null at zero. Missing queue data blocks the idle action. Confirm actual alarm timing and positive capacity reductions under load. See [M5 review](INFRASTRUCTURE.md#m5-scaling-and-verification).
 - ef32325 recorded a Windows baseline in .local/baseline-ef32325.json at 18:00:22 UTC. After one warm-up, 20 serial synthetic PNG jobs measured 77.22 jobs/s, median 12.44 ms and nearest-rank p95 14.80 ms. This is one local run using mocks. No AWS throughput, wake-up, scaling or cost evidence was collected. No new push.
 
+## M8 local checks, 12 December 2026
+
+- 320d967 adds read-only PR and main checks. See [delivery review](DELIVERY.md) for the proposed OIDC, release and rollback gates. No deployment path, cloud credentials or write access in CI. No workflow run, branch protection change, push or deployment this session.
+- Local actionlint 1.7.12 passed. Gitleaks 8.30.1 found no leaks across the 21 previous commits or the new workflow and rejected a synthetic secret. Windows pytest passed 70 tests in 8.89 s. Terraform recursive formatting, validation and 10 mocks passed across three stages using previously initialized providers. The Linux hosted workflow has not run.
+- Release blocked. Trivy 0.77.0 on D: returned exit 1 scanning the saved worker from 35a099f. Report .local/m8-trivy.json contains 61 high findings across 20 distinct IDs, zero critical, 14 entries with fixes listed. Debian accounts for 56 entries and Python for 5. Archive inspection confirmed pip bundles urllib3 2.7.0 separately from the worker's 2.8.0. No vulnerability exemptions added.
+- Docker built the worker but reported read-only storage and I/O errors during scans. C: had about 4 MiB free at last inspection. Switched to checksum-verified local tools and cache on D: under .local/ci-tools. No Docker pruning or file deletion. Container tests were not rerun in this session.
+
 ## Resume here
 
-1. Continue locally with M8 PR checks and delivery design for A6 before M6–M7. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence. Agree the reconciliation owner and schedule before adding infrastructure.
+1. Restore disk headroom and check Docker health before more builds. Continue M8 with a patched runtime, rescan and constrained tests. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
 2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
 
@@ -49,3 +56,5 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 Verified the supplied GitHub destination and configured origin locally. GitHub reported public visibility and no connector write access. Confirm visibility and obtain explicit push approval before publishing. No push or invitation sent.
 
 12 December 2026. User explicitly approved the public main push. Git verified origin/main at cd54526 after the push. Local working changes were excluded. Share the repository link for read access. Future pushes require separate approval.
+
+12 December 2026. User approved the four M5 commits. Git verified public origin/main at 35a099f after a fast-forward from cd54526. Uncommitted README and Docker ignore edits stayed local. Next action remains M8 local checks.
