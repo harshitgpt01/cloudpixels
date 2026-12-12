@@ -49,6 +49,12 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - Windows pytest passed 70 tests and actionlint passed. The rebuilt Docker suite passed 70 tests in 4.12 s under 768 MiB with peak memory 600674304 bytes and zero OOM events. Final runtime smoke checks passed for UID/GID, TLS roots, missing configuration, absence of installers and pytest, and JPEG, PNG and WebP processing.
 - Trivy 0.77.0 scanned .local/m8-final.tar using the database updated 12 December 2026 13:08 UTC. All severities returned zero findings across 30 Alpine and eight Python packages in .local/m8-final.json. Verified the report configuration digest against the local Linux manifest sha256:35aa994403fbe7e3830976727f576990178723475d077e83c28f7b71e7056781. This is local evidence only. A fresh database download in the scanner container disconnected on an intermediate build. Recheck with current data in hosted CI before any release.
 
+## M8 access review, 13 December 2026
+
+- Read-only GitHub checks found main at 2ace8c5 without branch protection, active branch rules or deployment environments. Linux checksum fix 1fbdf12 remains local pending separate push approval. Do not enable release credentials or publishing.
+- The project profile authenticated in Mumbai. The AWS Free Tier API returned an active Free plan for the same account with balance and expiry fields. No private values retained. Temporary role, account ownership, service eligibility, exposure and safe cleanup remain unverified. No cloud writes or load tests.
+- Added a default-off publisher role design scoped to an immutable GitHub repository and environment subject and one ECR repository. Registry validation and all six local Terraform mock tests passed, including account, wildcard and audience rejection. No real OIDC trust or deployment created. See [delivery review](DELIVERY.md).
+
 ## Resume here
 
 1. M8 needs a hosted run with the Linux checksum fix and review of branch and environment controls. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.

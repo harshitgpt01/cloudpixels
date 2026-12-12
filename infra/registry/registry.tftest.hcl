@@ -2,12 +2,25 @@ mock_provider "aws" {
   mock_data "aws_region" {
     defaults = { region = "ap-south-1" }
   }
+  mock_data "aws_caller_identity" {
+    defaults = { account_id = "123456789012" }
+  }
+  mock_data "aws_iam_openid_connect_provider" {
+    defaults = {
+      arn            = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      client_id_list = ["sts.amazonaws.com"]
+    }
+  }
 }
 variables {
   name = "cloudpixels-demo"
 }
 run "immutable_registry" {
   command = plan
+  assert {
+    condition     = length(aws_iam_role.publisher) == 0 && length(aws_iam_role_policy.publisher) == 0 && length(data.aws_iam_openid_connect_provider.github) == 0
+    error_message = "The default registry must work without an identity provider or publisher."
+  }
   assert {
     condition     = aws_ecr_repository.worker.image_tag_mutability == "IMMUTABLE" && !aws_ecr_repository.worker.force_delete && aws_ecr_repository.worker.name == "cloudpixels-demo-worker"
     error_message = "Require immutable tags and protect populated repositories."
@@ -20,4 +33,68 @@ run "reject_other_region" {
     values = { region = "us-east-1" }
   }
   expect_failures = [aws_ecr_repository.worker]
+}
+
+run "scoped_publisher" {
+  command = apply
+  variables {
+    publisher = { account_id = "123456789012", owner_id = "123", repo_id = "456" }
+  }
+  assert {
+    condition = one(jsondecode(aws_iam_role.publisher[0].assume_role_policy).Statement) == {
+      Effect    = "Allow"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Principal = { Federated = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com" }
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "repo:harshitgpt01@123/cloudpixels@456:environment:cloudpixels-publish"
+        }
+      }
+    }
+    error_message = "Trust only the approved issuer, audience, immutable repository and environment."
+  }
+  assert {
+    condition = jsondecode(aws_iam_role_policy.publisher[0].policy).Statement == [
+      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
+      {
+        Effect   = "Allow"
+        Resource = aws_ecr_repository.worker.arn
+        Action = [
+          "ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage",
+          "ecr:InitiateLayerUpload", "ecr:UploadLayerPart",
+          "ecr:CompleteLayerUpload", "ecr:PutImage"
+        ]
+      }
+    ]
+    error_message = "Grant only login and worker repository upload operations."
+  }
+}
+
+run "reject_foreign_account" {
+  command = plan
+  variables {
+    publisher = { account_id = "999999999999", owner_id = "123", repo_id = "456" }
+  }
+  expect_failures = [aws_iam_role.publisher]
+}
+
+run "reject_wildcard" {
+  command = plan
+  variables {
+    publisher = { account_id = "123456789012", owner_id = "123", repo_id = "*" }
+  }
+  expect_failures = [var.publisher]
+}
+
+run "reject_wrong_audience" {
+  command = plan
+  variables {
+    publisher = { account_id = "123456789012", owner_id = "123", repo_id = "456" }
+  }
+  override_data {
+    target = data.aws_iam_openid_connect_provider.github
+    values = { client_id_list = ["example.invalid"] }
+  }
+  expect_failures = [aws_iam_role.publisher]
 }

@@ -27,6 +27,14 @@ Review Trivy's detected OS, package counts and database timestamp. A missing pac
 
 Keep raw reports, plans, state and image archives out of Git. Record the source revision, platform, scanner version, database timestamp, image digest, tests and sanitized findings when collecting approved evidence. A Docker image ID alone does not identify the registry manifest.
 
+## Publisher role design
+
+The [optional publisher](../infra/registry/publisher.tf) is disabled when the registry's `publisher` input is null. Keep it null until the account owner approves a reviewed plan and the GitHub controls are verified. The module expects an existing GitHub OIDC provider in the approved account. It does not manage that shared provider.
+
+The proposed protected environment is `cloudpixels-publish`. Before activation, verify the actual [immutable subject format](https://docs.github.com/en/actions/reference/security/oidc) and numeric owner and repository IDs through trusted metadata. The subject includes the environment, so enforce the main-only branch restriction in GitHub. Require an independent reviewer. Stop if the subject or environment protection differs. Never print a token to verify it.
+
+The role follows [AWS ECR push permissions](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-push-iam.html). Only registry authentication uses a wildcard resource. Upload and manifest access target the single worker repository. Do not use this role to apply Terraform, manage IAM or deploy ECS. No job in the checks workflow can request an OIDC token.
+
 ## Proposed release and rollback controls
 
 These controls need approval and implementation before any release. The checks workflow cannot deploy even if every check passes.
