@@ -1,6 +1,6 @@
 # CloudPixels | Session handoff
 
-**12 December 2026 | M0 approved | M1 project profile authenticated | M2 local and container tests passed | M3 in progress**
+**12 December 2026 | M0 approved | M1 project profile authenticated | M2 tested | M3 and M4 local checks passed, AWS verification pending**
 
 Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. No release, deployment, spending or push approval.
 
@@ -23,8 +23,15 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - M3 registry e6199fc, pipeline 51507c7 and bootstrap 924f627. Terraform 1.15.8 fmt -check and validate passed for all three. Eight mock runs passed (2 registry, 4 pipeline, 2 bootstrap), including region, tag rejection, idle foundation, synthetic digest release and private state. The first release test exposed invalid random mock ARNs. Replaced those with synthetic ARN fixtures. The two new stages reused the locally installed AWS 6.75.0 provider with identical lock files and matching executable SHA-256 across all stages. Local mirror initialization did not independently authenticate the signature.
 - Keep the registry independent so foundation tests need no worker image. Log retention has no release default. Proposed 0.5 vCPU and 1 GiB require measurement. See [infrastructure review](INFRASTRUCTURE.md) for state migration, release deletion risk and proposed recovery rules. No AWS calls, real plans, deployments or pushes in this infrastructure session.
 
+## M4 local evidence
+
+- Worker 9eb934a. The poller uses 20-second long polling, 120-second visibility, a 90-second claim and 30-second renewals. Conditional revision writes fence competing claims. Content-addressed conditional output writes let retries recover after an interrupted metadata update. These timings remain provisional. Direct uploads assume immutable keys and exclusive worker output access.
+- 63 tests passed on Windows and in the offline Docker test stage (3.36 s, peak 603639808 of 805306368 bytes, zero OOM events). Includes a concurrent claim race, failed heartbeat, duplicate replay, interrupted final claim, DLQ before first claim, expiry and synthetic SDK requests. The default image ran as UID 10001 with python -m worker and stopped before client creation when configuration was absent. No live polling was attempted.
+- Demo 26c682d. A clean Git export using the existing virtual environment passed 63 tests in 2.94 s and reproduced the same output checksum. Local pip check passed. See .local/demo-85c619f544ee for the generated input, 300 × 169 PNG and report. Two mocked deliveries produced one write and two acknowledgements. These results do not satisfy live A1, A2, A3 or A4.
+- Recovery logic accepts confirmed absence, an expired final lease or a verified DLQ record. A trusted independent caller is still needed while workers are idle. Administrator replay, live IAM checks and deployment remain open. No cloud changes, live AWS tests or pushes this session.
+
 ## Resume here
 
-1. Continue locally with M4 synthetic S3 event parsing, duplicate and lease recovery tests. Resolve how abandoned uploads and exhausted attempts are reconciled while the service is idle. The poller and runtime entry point remain absent.
+1. Continue locally with M5 scaling configuration and mocked checks for 0–4 tasks, threshold boundaries, missing data and safe drain. Keep M4 open for the independent reconciliation trigger, authorized retry and real delivery evidence. Agree the reconciliation owner and schedule before adding infrastructure.
 2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
