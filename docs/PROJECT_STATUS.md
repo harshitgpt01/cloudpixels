@@ -1,6 +1,6 @@
 # CloudPixels | Session handoff
 
-**12 December 2026 | M0 approved | M1 project profile authenticated | M2 tested | M3 and M4 local checks passed, AWS verification pending**
+**12 December 2026 | M0 approved | M1 project profile authenticated | M2 tested | M3–M5 local checks passed, AWS verification pending**
 
 Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. No release, deployment, spending or push approval.
 
@@ -30,9 +30,15 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - Demo 26c682d. A clean Git export using the existing virtual environment passed 63 tests in 2.94 s and reproduced the same output checksum. Local pip check passed. See .local/demo-85c619f544ee for the generated input, 300 × 169 PNG and report. Two mocked deliveries produced one write and two acknowledgements. These results do not satisfy live A1, A2, A3 or A4.
 - Recovery logic accepts confirmed absence, an expired final lease or a verified DLQ record. A trusted independent caller is still needed while workers are idle. Administrator replay, live IAM checks and deployment remain open. No cloud changes, live AWS tests or pushes this session.
 
+## M5 local evidence
+
+- be7afed added ECS task protection for active work. Windows passed 70 tests in 3.18 s. Offline Docker passed 70 in 3.97 s with a cgroup peak of 655794176 bytes and no OOM events. Protection uses a simulated agent in tests. Verify the ECS endpoint and IAM permission scope in an authorized environment.
+- 09b3156 added opt-in step scaling and a separate DLQ alarm with no notification action. Terraform fmt -check, validate and six pipeline mock runs passed. A first boundary check compared unlike Terraform collection types. It now compares the single matching adjustment with the expected number, or null at zero. Missing queue data blocks the idle action. Confirm actual alarm timing and positive capacity reductions under load. See [M5 review](INFRASTRUCTURE.md#m5-scaling-and-verification).
+- ef32325 recorded a Windows baseline in .local/baseline-ef32325.json at 18:00:22 UTC. After one warm-up, 20 serial synthetic PNG jobs measured 77.22 jobs/s, median 12.44 ms and nearest-rank p95 14.80 ms. This is one local run using mocks. No AWS throughput, wake-up, scaling or cost evidence was collected. No new push.
+
 ## Resume here
 
-1. Continue locally with M5 scaling configuration and mocked checks for 0–4 tasks, threshold boundaries, missing data and safe drain. Keep M4 open for the independent reconciliation trigger, authorized retry and real delivery evidence. Agree the reconciliation owner and schedule before adding infrastructure.
+1. Continue locally with M8 PR checks and delivery design for A6 before M6–M7. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence. Agree the reconciliation owner and schedule before adding infrastructure.
 2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
 
@@ -41,3 +47,5 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 12 December 2026. No Git remote at fb373f9. Verified a 38-file tracked snapshot under .local/CloudPixels-fb373f9.zip without Git history. Basic pattern checks found no matching secrets in tracked content. Commit metadata contains a non-noreply address. Confirm destination and explicit push permission before publishing. No invitation sent.
 
 Verified the supplied GitHub destination and configured origin locally. GitHub reported public visibility and no connector write access. Confirm visibility and obtain explicit push approval before publishing. No push or invitation sent.
+
+12 December 2026. User explicitly approved the public main push. Git verified origin/main at cd54526 after the push. Local working changes were excluded. Share the repository link for read access. Future pushes require separate approval.

@@ -17,6 +17,33 @@ Each stage needs current identity, owner authorization, verified zero personal e
 - The execution role pulls the worker image and creates log streams. The runtime role consumes the work queue, reads inputs, writes outputs and gets or updates job records. Both trust ECS tasks with account and region conditions. Verify actual denials separately, including DLQ access, output deletion and unrelated resources. See [ECS task roles](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html).
 - Proposed task sizing is 0.5 vCPU and 1 GiB. The local image tests exclude the queue client and heartbeat. Measure with the complete worker. The seven-day log setting in tests is synthetic. Production retention is undecided.
 
+## M5 scaling and verification
+
+[Scaling configuration](../infra/pipeline/scaling.tf) requires both a digest release and explicit `enable_scaling`. It defaults off. Enabling it adds an Application Auto Scaling target, two policies and three CloudWatch alarms. The switch is a staging control. It grants no approval and cannot guarantee zero spend. Disabling it on a running service removes control of desired count and can leave tasks running. Always verify actual service counts during approved cleanup.
+
+| Work queue observation | Configured action |
+|---|---|
+| 1–5 visible | Request 1 task |
+| 6–15 visible | Request 2 tasks |
+| 16–30 visible | Request 3 tasks |
+| 31 or more visible | Request 4 tasks |
+| Both visible and in-flight maxima zero for three consecutive one-minute periods | Request 0 tasks |
+| Visible zero with work in flight or an absent reading | No idle action |
+
+The backlog alarm uses the one-minute maximum and a threshold of one. [Step scaling](https://docs.aws.amazon.com/autoscaling/application/userguide/step-scaling-policy-overview.html) uses offsets from that threshold, so the lower bounds are 0, 5, 15 and 30. The positive steps use exact capacity. A lower positive target can be below current demand for running tasks. Track requested and running capacity separately. The proposed cooldowns are 60 seconds for backlog and 180 seconds for idle.
+
+The idle expression fills either missing series with one before addition. This intentionally favors waiting over premature shutdown. [Delayed CloudWatch data](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/using-metric-math.html) could prevent the idle alarm from firing and prolong billable runtime. Verify the timestamps and do not leave a test unattended. The separate DLQ alarm observes visible failures. It has no notification recipient or scaling action.
+
+The runtime requires the [ECS agent protection endpoint](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-scale-in-protection-endpoint.html) supplied via `ECS_AGENT_URI`. The worker requests five minutes of protection before claiming work, checks for renewal during heartbeats and between records, refreshes after two minutes and clears protection after processing and acknowledgement. A rejected request defers processing and consumes a queue receive. A failed clear can delay shutdown until expiry. Verify agent support and the cluster-scoped task role before any live demonstration.
+
+### Local checks and evidence limits
+
+Run the README Terraform checks. The pipeline mock tests inspect the configured target, steps at 0, 1, 5, 6, 15, 16, 30, 31 and 999 messages, idle expression, action wiring and DLQ selection. They do not execute CloudWatch evaluation. The Python tests exercise protection with a simulated agent.
+
+After local setup, run `.\.venv\Scripts\python.exe -m tests.local_baseline` in PowerShell. The script times 20 serial calls after one warm-up with a repeated 1920 × 1080 synthetic PNG and distinct keys. Its wall-clock samples include local transforms and mock adapters. They exclude real queue waits, network, ECS protection and task startup. Do not use these samples as Fargate capacity or A3 results.
+
+For authorized A3 evidence, agree a maximum fixture count, elapsed time, abort conditions and cleanup authority first. Capture one UTC timeline with queue samples, alarm transitions, scaling activity, desired and running counts, first completion and drain time. Include a wake from zero, both sides of every boundary and a protected in-flight job. Record absent samples as unknown. No manual desired-count changes are allowed in the evidence window.
+
 ## Proposed M4 recovery rules
 
 - For abandoned uploads, check the immutable input after the upload deadline. Queue reconciliation for an existing valid object if notification was missed. Expire a missing upload with a conditional update. Treat access failures as unknown and retry.
