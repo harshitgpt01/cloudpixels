@@ -1,6 +1,6 @@
 # CloudPixels | Session handoff
 
-**12 December 2026 | M0 approved | M1 identity blocked | M2 local and container tests passed | M3 in progress**
+**12 December 2026 | M0 approved | M1 project profile authenticated | M2 local and container tests passed | M3 in progress**
 
 Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. No release, deployment, spending or push approval.
 
@@ -22,8 +22,10 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 ## Resume here
 
 1. Continue local M3 with state bootstrap design, separate ECR stage, network, IAM, logs and ECS foundation. Define abandoned upload and exhausted job reconciliation before M4 synthetic queue tests. No poller yet.
-2. Recheck STS privately after the owner refreshes temporary credentials. Keep cloud changes and tests blocked pending identity, cost verification, reviewed plans and explicit approval. If coverage fails, seek authorized university funding.
+2. Use --profile cloudpixels explicitly for read-only checks. Confirm intended account and temporary credential source before any deployment. Keep cloud changes and tests blocked pending identity, cost verification, reviewed plans and explicit approval. If coverage fails, seek authorized university funding.
 3. Before production, agree load and latency targets, recovery objectives, retention for logs and the operations owner. For the exam, export verified evidence locally and label all remaining gaps.
 
 
 Live recheck 2026-12-12 21:47 IST. Mumbai STS again returned InvalidClientTokenId for the active CLI credentials. Identity remains blocked pending credential refresh and another read-only check.
+
+Follow-up on 12 December 2026. The failure above applies to the default profile. Read-only Mumbai STS succeeded with --profile cloudpixels. No credential changes needed for this check. Account ownership and cost gates remain open.
