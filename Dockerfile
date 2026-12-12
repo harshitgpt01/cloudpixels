@@ -5,6 +5,7 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt && python -m pip check
 COPY worker/ worker/
 USER 10001:10001
+CMD ["python", "-m", "worker"]
 
 FROM runtime AS test
 USER root
@@ -13,3 +14,5 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements-dev
 COPY tests/ tests/
 USER 10001:10001
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+FROM runtime AS worker
