@@ -53,6 +53,8 @@ jobs:
       - name: Build the runtime image
         run: |
           docker build --target worker -t "cloudpixels:$GITHUB_SHA" .
+          docker run --rm -i --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges "cloudpixels:$GITHUB_SHA" python - < tests/runtime_check.py
           docker save --output "$RUNNER_TEMP/worker.tar" "cloudpixels:$GITHUB_SHA"
       - name: Block high and critical vulnerabilities (Trivy 0.77.0)
         run: |
