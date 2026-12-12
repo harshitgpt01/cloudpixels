@@ -1,6 +1,6 @@
 # CloudPixels | Session handoff
 
-**12 December 2026 | M0 approved | M1 project profile authenticated | M2 tested | M3–M5 local checks passed, AWS verification pending**
+**13 December 2026 | M0 approved | M2–M5 local checks passed | M8 worker scan passed locally | AWS verification pending**
 
 Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. No release, deployment, spending or push approval.
 
@@ -43,9 +43,15 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - Release blocked. Trivy 0.77.0 on D: returned exit 1 scanning the saved worker from 35a099f. Report .local/m8-trivy.json contains 61 high findings across 20 distinct IDs, zero critical, 14 entries with fixes listed. Debian accounts for 56 entries and Python for 5. Archive inspection confirmed pip bundles urllib3 2.7.0 separately from the worker's 2.8.0. No vulnerability exemptions added.
 - Docker built the worker but reported read-only storage and I/O errors during scans. C: had about 4 MiB free at last inspection. Switched to checksum-verified local tools and cache on D: under .local/ci-tools. No Docker pruning or file deletion. Container tests were not rerun in this session.
 
+## M8 worker rebuild, 13 December 2026
+
+- 743bf04 and 24285a3 switched the worker to digest-pinned CPython 3.14.10 on Alpine 3.24 with seven patched OS packages. Kept the APK database, removed pip and ensurepip from the runtime and isolated test tooling. Rejected Alpine 3.25 as a candidate because Trivy did not recognize its lifecycle. The initial Alpine 3.24 scan found ten high entries. Six OS package updates resolved those, and zlib 1.4-r0 resolved one medium finding. No scanner exemptions.
+- Windows pytest passed 70 tests and actionlint passed. The rebuilt Docker suite passed 70 tests in 4.12 s under 768 MiB with peak memory 600674304 bytes and zero OOM events. Final runtime smoke checks passed for UID/GID, TLS roots, missing configuration, absence of installers and pytest, and JPEG, PNG and WebP processing.
+- Trivy 0.77.0 scanned .local/m8-final.tar using the database updated 12 December 2026 13:08 UTC. All severities returned zero findings across 30 Alpine and eight Python packages in .local/m8-final.json. Verified the report configuration digest against the local Linux manifest sha256:35aa994403fbe7e3830976727f576990178723475d077e83c28f7b71e7056781. This is local evidence only. A fresh database download in the scanner container disconnected on an intermediate build. Recheck with current data in hosted CI before any release.
+
 ## Resume here
 
-1. Docker storage recovered. Continue M8 with a patched runtime, rescan and constrained tests. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
+1. M8 needs explicit push approval for the local commits and workflow, then hosted CI evidence and review of branch and environment controls. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
 2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
 

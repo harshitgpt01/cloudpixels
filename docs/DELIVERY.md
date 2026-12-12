@@ -7,14 +7,23 @@
 | Job | Expected result |
 |---|---|
 | source | Validate Actions YAML with actionlint and scan full fetched Git history with redacted Gitleaks output. SHA-256 checks precede tool extraction. |
-| worker | Build the test image, run pytest offline as a non-root user under the README limits, build the worker and scan its saved image with digest-pinned Trivy. |
+| worker | Run pytest offline as a non-root user under the README limits. Check the final image separately for image codecs, trusted CAs, non-root execution, missing configuration and absence of packaging and test tools. Scan the saved worker image with digest-pinned Trivy. |
 | terraform | Check formatting, initialize without backends using read-only provider locks, validate and run mock tests for bootstrap, registry and pipeline. |
 
 Proposed initial policy enforced by the workflow file means any high or critical vulnerability blocks the worker check, including findings without a fix. Tool or database download failures also fail the job. Review distribution advisories and affected code before changing this policy. A passing workflow becomes a merge requirement only after the repository owner configures and verifies branch rules. No hosted run or required-check enforcement has been verified.
 
-## Current release blockers
+## Runtime verification
 
-The local scan of the existing worker found high-severity reports in Debian packages and pip's bundled Python dependencies. Verify a supported, patched base digest and isolate build tooling from the runtime. Keep the [runtime requirements](../requirements.txt) available for the application. Build and scan again, run the constrained suite and test startup before accepting a replacement. Review the actual saved image rather than inferring its contents from the top-level dependency list.
+The [Dockerfile](../Dockerfile) pins CPython 3.14.10 on Alpine 3.24 by digest and pins OS fixes from the same distribution. Maintain those pins alongside the base digest. If the repository retires a revision, review its replacement and rebuild. Keep the full Alpine package database for scanning. The worker copies the filesystem after removing pip and ensurepip. Test tools are installed in a separate stage. The test image inherits the worker filesystem and adds those tools.
+
+After the README container tests, check the actual runtime in PowerShell. This uses a local image and does not contact AWS.
+
+```powershell
+docker build --target worker -t cloudpixels-worker-m8:local .
+Get-Content tests/runtime_check.py -Raw | docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges cloudpixels-worker-m8:local python -
+```
+
+Review Trivy's detected OS, package counts and database timestamp. A missing package inventory or unknown distribution requires investigation even if the scan returns zero. Run the workflow scan on each candidate. Keep the high and critical gate in force and review lower-severity findings separately.
 
 Keep raw reports, plans, state and image archives out of Git. Record the source revision, platform, scanner version, database timestamp, image digest, tests and sanitized findings when collecting approved evidence. A Docker image ID alone does not identify the registry manifest.
 
