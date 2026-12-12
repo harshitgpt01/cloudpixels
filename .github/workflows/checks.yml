@@ -1,0 +1,85 @@
+name: CloudPixels checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate workflows
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 2 -o lint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  lint.tar.gz' | sha256sum -c -
+          tar -xzf lint.tar.gz actionlint
+          ./actionlint "$GITHUB_WORKSPACE"/.github/workflows/*.yml
+      - name: Scan Git history with Gitleaks
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 2 -o leaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  leaks.tar.gz' | sha256sum -c -
+          tar -xzf leaks.tar.gz gitleaks
+          ./gitleaks git --no-banner --redact=100 --log-opts=--all "$GITHUB_WORKSPACE"
+
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the non-root worker offline
+        run: |
+          docker build --target test -t cloudpixels-test .
+          docker run --rm --network none --memory 768m --memory-swap 768m --cpus 1 \
+            --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL \
+            --security-opt no-new-privileges cloudpixels-test python -m tests.container_check
+      - name: Build the runtime image
+        run: |
+          docker build --target worker -t "cloudpixels:$GITHUB_SHA" .
+          docker save --output "$RUNNER_TEMP/worker.tar" "cloudpixels:$GITHUB_SHA"
+      - name: Block high and critical vulnerabilities (Trivy 0.77.0)
+        run: |
+          docker run --rm --mount "type=bind,source=$RUNNER_TEMP/worker.tar,target=/tmp/worker.tar,readonly" \
+            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --input /tmp/worker.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress
+
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AWS_EC2_METADATA_DISABLED: 'true'
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+      - name: Validate all stages with mocked AWS
+        shell: bash
+        run: |
+          terraform fmt -check -recursive infra
+          for stage in bootstrap registry pipeline; do
+            terraform -chdir="infra/$stage" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="infra/$stage" validate
+            terraform -chdir="infra/$stage" test
+          done
