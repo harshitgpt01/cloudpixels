@@ -31,3 +31,18 @@ docker run --rm --network none --memory 768m --memory-swap 768m --cpus 1 --read-
 The check requires cgroup v2, verifies UID 10001 and reports peak memory and OOM events for the suite. The 768 MiB limit is a local test budget. The Python base is pinned by digest. The runtime stage contains the transform library only and needs the M4 SQS entry point before deployment.
 
 The transform accepts at most 10,000,000 bytes and 25,000,000 pixels. Pass a tuple of integer bounds for one optional custom output. The caller must enforce the byte limit while reading the object and handle invalid inputs separately from transient errors.
+
+## Local infrastructure checks
+
+Use Terraform 1.15.8 for the [pipeline module](infra/pipeline). Initialization downloads the locked provider. The test file uses a mocked AWS provider for every run, including its simulated apply. No AWS credentials are needed.
+
+```powershell
+terraform -chdir=infra/pipeline init -backend=false -input=false
+terraform -chdir=infra/pipeline fmt -check
+terraform -chdir=infra/pipeline validate
+terraform -chdir=infra/pipeline test
+```
+
+This covers the storage and event configuration for A1, A4 and part of A5. Only the input bucket emits events. S3 lifecycle and DynamoDB TTL handle asynchronous cleanup. The future worker must set `expires_at` in Unix seconds for 30-day metadata retention. The API must separately enforce access deadlines. The 120-second visibility timeout is provisional pending worker measurements and lease renewal tests.
+
+The module has no deployment root or state bootstrap yet. Do not run it against AWS. Mock tests cannot verify delivery, permissions, redrive or scaling in AWS.
