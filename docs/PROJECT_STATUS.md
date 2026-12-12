@@ -39,3 +39,5 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 ## Sharing preparation
 
 12 December 2026. No Git remote at fb373f9. Verified a 38-file tracked snapshot under .local/CloudPixels-fb373f9.zip without Git history. Basic pattern checks found no matching secrets in tracked content. Commit metadata contains a non-noreply address. Confirm destination and explicit push permission before publishing. No invitation sent.
+
+Verified the supplied GitHub destination and configured origin locally. GitHub reported public visibility and no connector write access. Confirm visibility and obtain explicit push approval before publishing. No push or invitation sent.
