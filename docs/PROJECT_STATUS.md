@@ -35,3 +35,7 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 1. Continue locally with M5 scaling configuration and mocked checks for 0–4 tasks, threshold boundaries, missing data and safe drain. Keep M4 open for the independent reconciliation trigger, authorized retry and real delivery evidence. Agree the reconciliation owner and schedule before adding infrastructure.
 2. M3 remains open for deployment roots, backend locking, scoped deployment access and authorized real verification. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. No AWS scaling or CI/CD evidence yet.
+
+## Sharing preparation
+
+12 December 2026. No Git remote at fb373f9. Verified a 38-file tracked snapshot under .local/CloudPixels-fb373f9.zip without Git history. Basic pattern checks found no matching secrets in tracked content. Commit metadata contains a non-noreply address. Confirm destination and explicit push permission before publishing. No invitation sent.
