@@ -45,6 +45,11 @@ resource "aws_iam_role_policy" "runtime" {
         Effect   = "Allow"
         Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
         Resource = aws_dynamodb_table.jobs.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ecs:GetTaskProtection", "ecs:UpdateTaskProtection"]
+        Resource = "arn:aws:ecs:ap-south-1:${local.account}:task/${aws_ecs_cluster.worker.name}/*"
       }
     ]
   })

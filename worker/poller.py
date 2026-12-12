@@ -2,6 +2,7 @@
 
 import logging
 import time
+from contextlib import nullcontext
 from threading import Event, Thread
 
 from .events import parse, records
@@ -15,12 +16,13 @@ LOG = logging.getLogger(__name__)
 
 
 class Worker:
-    def __init__(self, sqs, s3, jobs, queue, source, destination, clock=time.time):
+    def __init__(self, sqs, s3, jobs, queue, source, destination, clock=time.time, *, protection=None):
         if source == destination:
             raise ValueError("Buckets must differ")
         self.sqs, self.s3, self.jobs = sqs, s3, jobs
         self.queue, self.source, self.destination = queue, source, destination
         self.clock = clock
+        self.protection = protection
         self.stop = Event()
 
     def handle(self, upload, receipt):
@@ -39,6 +41,8 @@ class Worker:
             while not done.wait(HEARTBEAT):
                 try:
                     guard()
+                    if self.protection:
+                        self.protection.renew()
                     self.sqs.change_message_visibility(**receipt, VisibilityTimeout=VISIBILITY)
                     guard()
                     renewed = job | {"lease": int(self.clock()) + LEASE}
@@ -78,20 +82,29 @@ class Worker:
         )
         for message in response.get("Messages", []):
             receipt = dict(QueueUrl=self.queue, ReceiptHandle=message["ReceiptHandle"])
-            ok = True
-            for index, record in enumerate(records(message["Body"], self.source)):
-                if self.stop.is_set():
-                    return
-                if index:
-                    self.sqs.change_message_visibility(**receipt, VisibilityTimeout=VISIBILITY)
-                try:
-                    if not self.handle(parse(record, self.source), receipt):
-                        ok = False
-                except Exception as exc:
-                    LOG.warning("Record deferred (%s)", type(exc).__name__)
+            items = records(message["Body"], self.source)
+            if self.stop.is_set():
+                return
+            with self.protection.active() if self.protection and items else nullcontext():
+                self.process_records(items, receipt)
+
+    def process_records(self, items, receipt):
+        ok = True
+        for index, record in enumerate(items):
+            if self.stop.is_set():
+                return
+            if index:
+                if self.protection:
+                    self.protection.renew()
+                self.sqs.change_message_visibility(**receipt, VisibilityTimeout=VISIBILITY)
+            try:
+                if not self.handle(parse(record, self.source), receipt):
                     ok = False
-            if ok:
-                self.sqs.delete_message(**receipt)
+            except Exception as exc:
+                LOG.warning("Record deferred (%s)", type(exc).__name__)
+                ok = False
+        if ok:
+            self.sqs.delete_message(**receipt)
 
     def run(self):
         while not self.stop.is_set():

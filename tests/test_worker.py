@@ -12,6 +12,7 @@ from PIL import Image
 from worker.events import parse, records
 from worker.jobs import DAY, LEASE, Jobs, LostClaim, claim, reconcile
 from worker.poller import Worker
+from worker.protection import TaskProtection
 
 
 class Conflict(Exception):
@@ -343,3 +344,66 @@ def test_reconcile_ignores_foreign_stale_and_completed(env):
     env.worker.poll()
     assert reconcile(env.jobs, env.key, env.clock(), dead=env.upload) is None
     assert env.jobs.read(env.key)["status"] == "succeeded"
+
+
+@pytest.fixture
+def agent(env):
+    guard = TaskProtection("http://agent.invalid/", env.clock)
+    guard.http = Mock()
+    env.worker.protection = guard
+
+    def respond(method, url, **kwargs):
+        assert method == "PUT" and url == "http://agent.invalid/task-protection/v1/state"
+        assert not kwargs["redirect"] and not kwargs["retries"]
+        return SimpleNamespace(status=200, data=json.dumps({"protection": kwargs["json"]}))
+
+    guard.http.request.side_effect = respond
+    return guard
+
+
+def test_protection_spans_ack(env, agent):
+    def ack(**kwargs):
+        assert agent.http.request.call_count == 1
+        assert env.jobs.read(env.key)["status"] == "succeeded"
+        raise TimeoutError
+
+    env.sqs.delete_message.side_effect = ack
+    with pytest.raises(TimeoutError):
+        env.worker.poll()
+    assert [call.kwargs["json"] for call in agent.http.request.call_args_list] == [
+        {"ProtectionEnabled": True, "ExpiresInMinutes": 5},
+        {"ProtectionEnabled": False},
+    ]
+
+
+@pytest.mark.parametrize("status", [200, 403, 500])
+def test_protection_not_confirmed(env, agent, status):
+    agent.http.request.side_effect = None
+    agent.http.request.return_value = SimpleNamespace(status=status, data=b'{"failure":{}}')
+    with pytest.raises(RuntimeError, match="not confirmed"):
+        env.worker.poll()
+    assert env.jobs.read(env.key) is None
+    env.s3.get_object.assert_not_called()
+    env.sqs.delete_message.assert_not_called()
+
+
+def test_protection_renewal(env, agent):
+    with agent.active():
+        env.clock.return_value += 119
+        agent.renew()
+        assert agent.http.request.call_count == 1
+        env.clock.return_value += 1
+        agent.renew()
+        assert agent.http.request.call_count == 2
+    assert agent.http.request.call_count == 3
+
+
+def test_idle_does_not_protect(env, agent):
+    env.sqs.receive_message.return_value = {}
+    env.worker.poll()
+    agent.http.request.assert_not_called()
+
+
+def test_missing_agent_stops_runtime():
+    with pytest.raises(SystemExit, match="endpoint is required"):
+        TaskProtection(None)

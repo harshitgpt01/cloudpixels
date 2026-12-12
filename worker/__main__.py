@@ -7,6 +7,7 @@ from botocore.config import Config
 
 from .jobs import Jobs
 from .poller import Worker
+from .protection import TaskProtection
 
 
 def main():
@@ -18,10 +19,12 @@ def main():
     )
     if not all((queue, source, destination, table)):
         raise SystemExit("Missing worker configuration")
+    protection = TaskProtection(os.environ.get("ECS_AGENT_URI"))
     session = boto3.Session(region_name="ap-south-1")
     config = Config(connect_timeout=3, read_timeout=25, retries={"total_max_attempts": 2})
     worker = Worker(session.client("sqs", config=config), session.client("s3", config=config),
-                    Jobs(session.client("dynamodb", config=config), table), queue, source, destination)
+                    Jobs(session.client("dynamodb", config=config), table), queue, source, destination,
+                    protection=protection)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: worker.stop.set())
     worker.run()
