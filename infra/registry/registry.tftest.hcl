@@ -118,6 +118,13 @@ run "separate_release_role" {
     error_message = "Publishing must not grant deployment."
   }
   assert {
+    condition = (
+      one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Condition.ArnEquals["ecs:cluster"] if contains(s.Action, "ecs:ListTasks")]) == "arn:aws:ecs:ap-south-1:123456789012:cluster/cloudpixels-demo-worker" &&
+      one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "ecs:DescribeTasks")]) == "arn:aws:ecs:ap-south-1:123456789012:task/cloudpixels-demo-worker/*"
+    )
+    error_message = "Scope task inspection to the worker cluster."
+  }
+  assert {
     condition     = [for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "s3:DeleteObject")] == ["arn:aws:s3:::cloudpixels-demo-state/pipeline/terraform.tfstate.tflock"] && alltrue([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : !contains(s.Action, "iam:PassRole") || try(length(s.Resource) == 2 && s.Condition.StringEquals["iam:PassedToService"] == "ecs-tasks.amazonaws.com", false)])
     error_message = "Only remove the pipeline lock and pass task roles to ECS."
   }

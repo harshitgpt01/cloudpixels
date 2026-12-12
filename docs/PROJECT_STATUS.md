@@ -61,6 +61,12 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 - Local checks passed with 70 worker cases, 7 release tests, actionlint, Terraform formatting and validation, 19 AWS mock runs (5 bootstrap, 8 registry, 6 pipeline), and validation of all three backend templates in isolated copies. The previous hosted run below predates this workflow.
 - Read-only inspection succeeded. Delegated deployment access, the GitHub issuer, main protection and protected deployment environments are unavailable. No live plan, AWS changes, release, load or scaling evidence. Need a verified owner, independent reviewer, zero-spend evidence and exact plan approvals before activation.
 
+## CD verification follow-up, 13 December 2026
+
+- Added cluster-limited read permissions and verification of each running worker revision and manifest digest. An idle service reports configuration only. Publish a single Linux amd64 manifest to avoid comparing a multi-platform index digest with the runtime digest. Inline build provenance is disabled for this path.
+- Local checks passed for 9 release cases, 70 worker tests, workflow lint, recursive Terraform formatting, registry validation and all 8 registry mock runs. The offline Docker build lacked Alpine dependencies. The normal build reused cached layers and produced a single OCI manifest. Network-disabled runtime checks passed. Local Trivy found no high or critical vulnerabilities with its 12 December database.
+- Read-only preflight still found no delegated session, GitHub issuer, protected main or release environments. Hosted main remains at 301587a. Next obtain explicit push approval and verify hosted CI, then complete owner, reviewer and cost checks before any AWS change. No live release or AWS test.
+
 ## Resume here
 
 1. M8 hosted CI passed. Review branch protection, environment approvals and rollback controls next. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.

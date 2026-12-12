@@ -99,6 +99,9 @@ def digest(a, commit):
     result = aws("ecr", "batch-get-image", "--registry-id", a["account"],
                  "--repository-name", a["name"] + "-worker", "--image-ids", "imageTag=git-" + commit)
     require(not result["failures"] and len(result["images"]) == 1)
+    require(result["images"][0]["imageManifestMediaType"] in (
+        "application/vnd.docker.distribution.manifest.v2+json",
+        "application/vnd.oci.image.manifest.v1+json"))
     return result["images"][0]["imageId"]["imageDigest"]
 
 
@@ -160,6 +163,27 @@ def review(plan, a):
     require(dict(old, image=image) == new)
 
 
+def verify_tasks(a, service):
+    name = a["name"] + "-worker"
+    count = service["runningCount"]
+    require(service["desiredCount"] == count and service["pendingCount"] == 0)
+    ids = aws("ecs", "list-tasks", "--cluster", name, "--service-name", name,
+              "--desired-status", "RUNNING")["taskArns"]
+    require(len(set(ids)) == len(ids) == count)
+    if not ids:
+        print("Zero tasks. Only the service configuration was verified.")
+        return
+    result = aws("ecs", "describe-tasks", "--cluster", name, "--tasks", *ids)
+    require(not result["failures"] and len(result["tasks"]) == count)
+    require({task["taskArn"] for task in result["tasks"]} == set(ids))
+    for task in result["tasks"]:
+        require(task["taskDefinitionArn"] == service["taskDefinition"] and task["lastStatus"] == "RUNNING")
+        worker, = task["containers"]
+        require(worker["name"] == "worker" and worker["lastStatus"] == "RUNNING"
+                and worker.get("imageDigest") == a["digest"])
+    print("Verified running worker count", count, "at digest", a["digest"])
+
+
 def deploy(a):
     name = a["name"] + "-worker"
     bucket = a["name"] + "-state"
@@ -182,7 +206,8 @@ def deploy(a):
     task = aws("ecs", "describe-task-definition", "--task-definition", service["taskDefinition"])["taskDefinition"]
     container, = task["containerDefinitions"]
     require(task["family"] == name and container["image"] == repository(a) + "@" + a["digest"])
-    print("Stable ECS service configured at revision", task["revision"], "running count", service["runningCount"])
+    verify_tasks(a, service)
+    print("Stable ECS service configured at revision", task["revision"])
 
 
 def main():

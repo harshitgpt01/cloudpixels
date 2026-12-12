@@ -62,7 +62,7 @@ jobs:
       - name: Build, smoke test and scan the exact publication
         if: inputs.operation == 'publish'
         run: |
-          docker build --target worker -t "cloudpixels:$GITHUB_SHA" .
+          docker build --platform linux/amd64 --load --provenance=false --target worker -t "cloudpixels:$GITHUB_SHA" .
           docker run --rm -i --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges "cloudpixels:$GITHUB_SHA" python - < tests/runtime_check.py
           docker save -o "$RUNNER_TEMP/worker.tar" "cloudpixels:$GITHUB_SHA"

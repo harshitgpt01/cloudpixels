@@ -118,17 +118,51 @@ class Gates(unittest.TestCase):
             if "show" in args:
                 return json.dumps(self.plan)
         command.side_effect = run
-        aws.side_effect = [dict(services=[dict(taskDefinition="worker:2", runningCount=0)]),
+        aws.side_effect = [dict(services=[dict(taskDefinition="worker:2", runningCount=0,
+                                               desiredCount=0, pendingCount=0)]),
                            dict(taskDefinition=dict(family=self.name, revision=2,
-                                                    containerDefinitions=[dict(image=self.image)]))]
+                                                    containerDefinitions=[dict(image=self.image)])),
+                           dict(taskArns=[])]
         with self.assertRaises(ValueError):
             r.deploy(dict(self.a, plan_sha256="0"*64))
         self.assertEqual(command.call_count, 1)
-        with patch("builtins.print"):
+        with patch("builtins.print") as output:
             r.deploy(self.a)
+            output.assert_any_call("Zero tasks. Only the service configuration was verified.")
         applied, = [c.args for c in command.call_args_list if "apply" in c.args]
         self.assertTrue(applied[-1].endswith("release.tfplan"))
         self.assertEqual(live.call_count, 3)
+
+    @patch("release.aws")
+    def test_running_workers(self, aws):
+        service = dict(taskDefinition="worker:2", runningCount=2, desiredCount=2, pendingCount=0)
+        worker = dict(name="worker", lastStatus="RUNNING", imageDigest=self.a["digest"])
+        first = dict(taskArn="one", taskDefinitionArn="worker:2", lastStatus="RUNNING", containers=[worker])
+        second = dict(first, taskArn="two")
+        listing = dict(taskArns=["one", "two"])
+        aws.side_effect = [listing, dict(failures=[], tasks=[first, second])]
+        with patch("builtins.print") as output:
+            r.verify_tasks(self.a, service)
+            output.assert_called_once_with("Verified running worker count", 2, "at digest", self.a["digest"])
+        for bad in (dict(second, taskDefinitionArn="worker:1"), dict(second, lastStatus="STOPPED"),
+                    dict(second, containers=[dict(worker, imageDigest="unexpected")]), first):
+            aws.side_effect = [listing, dict(failures=[], tasks=[first, bad])]
+            with self.assertRaises(ValueError):
+                r.verify_tasks(self.a, service)
+        for replies in ([dict(taskArns=["one"])], [listing, dict(failures=["missing"], tasks=[first])]):
+            aws.side_effect = replies
+            with self.assertRaises(ValueError):
+                r.verify_tasks(self.a, service)
+
+    @patch("release.aws")
+    def test_manifest_must_be_single_platform(self, aws):
+        image = dict(imageId=dict(imageDigest=self.a["digest"]),
+                     imageManifestMediaType="application/vnd.oci.image.index.v1+json")
+        aws.return_value = dict(failures=[], images=[image])
+        with self.assertRaises(ValueError):
+            r.digest(self.a, self.sha)
+        image["imageManifestMediaType"] = "application/vnd.oci.image.manifest.v1+json"
+        self.assertEqual(r.digest(self.a, self.sha), self.a["digest"])
 
     @patch("release.live")
     @patch("release.digest", return_value="sha256:" + "1"*64)

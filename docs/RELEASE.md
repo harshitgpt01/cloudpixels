@@ -24,13 +24,13 @@ Dispatch on current protected main. While the job waits for review, the owner se
 | `image_commit`, `digest`, `plan_sha256`, `version` | Promotion only. Full image source SHA, ECR sha256 digest, lowercase saved-plan SHA-256 hex and non-null S3 version ID |
 | `previously_verified` | Rollback only. Verify the prior digest against known-good evidence before attesting true. |
 
-**Publish** builds, smoke tests and scans the runtime, pushes the same image as `git-<commit>` and checks the registry digest. On an interrupted push, reconcile the immutable tag before retrying.
+**Publish** builds, smoke tests and scans the runtime, pushes the same image as `git-<commit>` and checks the registry digest. The release build targets Linux amd64 and disables inline provenance attestations to keep one image manifest. The gate rejects an image index because its digest can differ from the platform manifest reported by ECS. On an interrupted push, reconcile the immutable tag before retrying.
 
 **Rollout** uses the current commit's published digest. A delegated planner prepares a fresh saved binary plan in a private Linux x86-64 checkout at the dispatch SHA. Keep the same backend, Terraform version, provider locks, log retention and scaling inputs. Review the redacted diff and cost impact privately. Only a task replacement followed by a service revision update is allowed. The old revision is deregistered. Separately authorize storage of this exact plan in the versioned state bucket under `reviewed/<commit>/<plan_sha256>.tfplan`. Record the returned version. Retain sensitive versions only under a reviewed retention and cleanup plan. The workflow downloads that version, verifies its checksum, checks the plan, rechecks identity and coverage, and applies that file with locking. Never substitute a new plan on failure.
 
 **Rollback** follows the same process on current main with a new plan and an earlier verified image commit. If apply or stabilization fails, pause releases and privately reconcile the state lock, state serial, task revisions and service events. Changes may already have occurred. Never force-unlock or retry blindly.
 
-Service stability and a configured image prove only configuration. Record running task digests and an approved synthetic end-to-end result separately. A zero-task service supplies no processing or scaling evidence.
+After stabilization the job checks the configured revision, lists service tasks in the worker cluster and compares every running container's [image digest](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_Container.html) with the approved manifest. An incomplete response, stale revision or inconsistent count stops verification. Scaling during the snapshot may also cause a mismatch. Inspect the service before considering a new deployment. A zero-task service proves configuration only. Processing and scaling evidence still require a separately approved test.
 
 ## Offline verification
 
