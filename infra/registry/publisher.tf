@@ -69,7 +69,7 @@ resource "aws_iam_role_policy" "publisher" {
     Statement = [
       {
         Effect   = "Allow"
-        Action   = ["ecr:GetAuthorizationToken"]
+        Action   = ["ecr:GetAuthorizationToken", "freetier:GetAccountPlanState"]
         Resource = "*"
       },
       {

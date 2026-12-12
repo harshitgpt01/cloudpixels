@@ -56,7 +56,7 @@ run "scoped_publisher" {
   }
   assert {
     condition = jsondecode(aws_iam_role_policy.publisher[0].policy).Statement == [
-      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
+      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken", "freetier:GetAccountPlanState"], Resource = "*" },
       {
         Effect   = "Allow"
         Resource = aws_ecr_repository.worker.arn
@@ -97,4 +97,28 @@ run "reject_wrong_audience" {
     values = { client_id_list = ["example.invalid"] }
   }
   expect_failures = [aws_iam_role.publisher]
+}
+
+run "deployer_needs_identity" {
+  command = plan
+  variables {
+    enable_deployer = true
+  }
+  expect_failures = [var.enable_deployer]
+}
+
+run "separate_release_role" {
+  command = apply
+  variables {
+    publisher       = { account_id = "123456789012", owner_id = "123", repo_id = "456" }
+    enable_deployer = true
+  }
+  assert {
+    condition     = one(jsondecode(aws_iam_role.deployer[0].assume_role_policy).Statement).Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:harshitgpt01@123/cloudpixels@456:environment:cloudpixels-deploy"
+    error_message = "Publishing must not grant deployment."
+  }
+  assert {
+    condition     = [for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "s3:DeleteObject")] == ["arn:aws:s3:::cloudpixels-demo-state/pipeline/terraform.tfstate.tflock"] && alltrue([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : !contains(s.Action, "iam:PassRole") || try(length(s.Resource) == 2 && s.Condition.StringEquals["iam:PassedToService"] == "ecs-tasks.amazonaws.com", false)])
+    error_message = "Only remove the pipeline lock and pass task roles to ECS."
+  }
 }

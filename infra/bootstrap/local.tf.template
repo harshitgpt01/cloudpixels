@@ -1,0 +1,8 @@
+variable "approved_account" {
+  type = string
+}
+
+provider "aws" {
+  region              = "ap-south-1"
+  allowed_account_ids = [var.approved_account]
+}

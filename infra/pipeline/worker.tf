@@ -41,8 +41,12 @@ resource "aws_cloudwatch_log_group" "worker" {
 }
 
 resource "aws_ecs_task_definition" "worker" {
+  lifecycle {
+    create_before_destroy = true
+  }
   count                    = local.enabled
   family                   = local.worker_name
+  enable_fault_injection   = false
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "512"
