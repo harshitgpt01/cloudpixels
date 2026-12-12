@@ -8,7 +8,7 @@
 |---|---|
 | source | Validate Actions YAML with actionlint and scan full fetched Git history with redacted Gitleaks output. SHA-256 checks precede tool extraction. |
 | worker | Run pytest offline as a non-root user under the README limits. Check the final image separately for image codecs, trusted CAs, non-root execution, missing configuration and absence of packaging and test tools. Scan the saved worker image with digest-pinned Trivy. |
-| terraform | Check formatting, initialize without backends using read-only provider locks, validate and run mock tests for bootstrap, registry and pipeline. |
+| terraform | Check formatting, initialize without backends using read-only provider locks, validate and run mock tests for access, bootstrap, registry and pipeline. |
 
 Proposed initial policy enforced by the workflow file means any high or critical vulnerability blocks the worker check, including findings without a fix. Tool or database download failures also fail the job. Review distribution advisories and affected code before changing this policy. A passing workflow becomes a merge requirement only after the repository owner configures and verifies branch rules. Hosted CI passed on 301587a. Required-check enforcement remains open.
 

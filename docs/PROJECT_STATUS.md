@@ -2,13 +2,13 @@
 
 **13 December 2026 | M0 approved | M2–M5 local checks passed | M8 hosted CI passed | CD tested offline | AWS deployment pending**
 
-Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. No release, deployment, spending or push approval.
+Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. Push approval covered the three commits through 64a4eef. No release, deployment or spending approval.
 
 ## Decisions
 
 - User approved M0 and recommendations, including deferring AWS verification to M1 and prioritizing A1-A6 and submission artifacts before M6-M7. Preserve the independent academic pipeline. Production readiness is now an explicit goal. Proposed release gates still need evidence and owner decisions.
 - Use CPython 3.14.10 with pinned wheels and a digest-pinned slim base. Interpret 10 MB as decimal bytes. Keep 768 MiB as a local test budget pending measurements with the full worker.
-- Stay local. Read-only inspection confirmed an active Free plan, positive USD credit and plan expiry beyond the exam. Ownership, service eligibility, credit expiry and total exposure through cleanup remain open. No AWS change or test while personal charges are possible.
+- The user confirmed AWS account ownership. Read-only inspection confirmed an active Free plan, full initial credit and credit validity through plan expiry. Free plan access for the exact workload and total exposure through cleanup remain open. No AWS change or test while personal charges are possible.
 
 ## Evidence
 
@@ -69,11 +69,21 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
+13 December 2026. Prepared a private, account-checked Terraform plan for the standalone [operator access stage](INFRASTRUCTURE.md). Two additions only, an IAM user and the AWS-managed CLI sign-in policy. No credential, role, infrastructure, change or deletion in scope. Verified username availability, current sign-in actions, provider checksum against the existing lock, formatting, workflow lint, validation and two mocked tests. No apply or push. Await explicit owner approval for this exact plan, then verify identity, policy version, Free plan, username availability and saved checksum again. Password setup, MFA enrollment, additional permissions and deployment remain separate.
+
+13 December 2026. Billing GetCredits confirmed enabled credit, remaining equal to initial and validity through the plan term. Applicable products include ECS, ECR, S3, SQS, DynamoDB, CloudWatch, VPC and data transfer. The Mumbai Fargate on-demand vCPU quota covers four 0.5-vCPU workers. This does not establish service access, available capacity or full cost coverage. Next review delegated access, service restrictions and a bounded cost and cleanup estimate. Keep release disabled pending review and approvals. No AWS changes.
+
+13 December 2026. Owner reports the reviewer invitation is pending and AWS console sign-in is complete. Read-only checks confirmed active Free plan but no delegated CLI session, project role or IAM user available for deployment. No AWS or GitHub settings changed. Next verify credit expiry and applicable products, review a least-privilege access proposal and obtain separate authorization before IAM setup. Keep deployment disabled.
+
+13 December 2026. The owner nominated a reviewer. The public GitHub profile exists, but the integration could not verify repository permissions (HTTP 403). Main remains unprotected and there are no deployment environments. Confirm reviewer eligibility and obtain approval for repository settings before configuration. No invitations, permission changes or AWS operations.
+
 1. M8 hosted CI passed. Review branch protection, environment approvals and rollback controls next. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
-2. M3 needs authorized live verification of backend locking and scoped access. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending ownership, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
+2. M3 needs authorized live verification of backend locking and scoped access. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending delegated credentials, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. Hosted CI evidence exists. Live CD and AWS scaling evidence remain open.
 
 ## Sharing preparation
+
+13 December 2026. User confirmed account ownership and approved the push of 73bbf16, 232d63c and 64a4eef to main. [GitHub Actions run 49040344832](https://github.com/harshitgpt01/cloudpixels/actions/runs/49040344832) passed source, Terraform and worker checks at 64a4eef. No release dispatch or AWS changes. Next identify the independent reviewer and review branch protection, environment rules, delegated access and zero-cost coverage before activation.
 
 13 December 2026. User authorized pushing 1fbdf12 and 301587a. Verified public main at 301587a. [Hosted run 49038644937](https://github.com/harshitgpt01/cloudpixels/actions/runs/49038644937) passed all three jobs. Gitleaks reported no leaks. All 70 worker tests passed in 3.72 s, runtime checks passed and Trivy passed the high and critical gate. Terraform validated all three stages and passed 14 mock tests (2 bootstrap, 6 registry, 6 pipeline). No AWS deployment or image publication.
 

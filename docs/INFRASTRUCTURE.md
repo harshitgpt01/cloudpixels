@@ -1,6 +1,12 @@
 # CloudPixels infrastructure review
 
-Local design only. No plan or deployment is authorized. Each stage includes an opt-in Mumbai backend template with account restrictions and state locking. See the [release runbook](RELEASE.md) for temporary credentials, optional identity provider setup and the separate deployment role. Keep machine-specific configuration, state and plans outside Git. Do not use the default profile for this project.
+No deployment is authorized. Bootstrap, registry and pipeline include opt-in Mumbai backend templates with account restrictions and state locking. See the [release runbook](RELEASE.md) for temporary credentials, optional identity provider setup and the separate deployment role. Keep machine-specific configuration, state and plans outside Git. Do not use the default profile for this project.
+
+## Proposed operator access
+
+The standalone [access stage](../infra/access) is for an owner who lacks a delegated identity. Review the specific account and plan before authorizing any change. It creates one IAM user and attaches [SignInLocalDevelopmentAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SignInLocalDevelopmentAccess.html). Review the current managed policy version before applying because AWS can change it. IAM is global. The provider uses Mumbai and requires one approved account. Keep local state encrypted and access controlled.
+
+This stage grants no resource management permissions. It creates no login profile or access key. After a separate review the owner can set a private console password and enroll MFA directly in AWS, then use temporary CLI sessions. Verify the new identity before reviewing any additional role. Never share passwords or MFA codes. Do not use the root session for routine deployments. Deactivation, policy removal and deletion require separate authorization.
 
 ## Proposed sequence for review
 

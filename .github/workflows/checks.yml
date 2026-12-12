@@ -83,7 +83,7 @@ jobs:
         shell: bash
         run: |
           terraform fmt -check -recursive infra
-          for stage in bootstrap registry pipeline; do
+          for stage in access bootstrap registry pipeline; do
             terraform -chdir="infra/$stage" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="infra/$stage" validate
             terraform -chdir="infra/$stage" test
