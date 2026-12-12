@@ -58,3 +58,7 @@ Verified the supplied GitHub destination and configured origin locally. GitHub r
 12 December 2026. User explicitly approved the public main push. Git verified origin/main at cd54526 after the push. Local working changes were excluded. Share the repository link for read access. Future pushes require separate approval.
 
 12 December 2026. User approved the four M5 commits. Git verified public origin/main at 35a099f after a fast-forward from cd54526. Uncommitted README and Docker ignore edits stayed local. Next action remains M8 local checks.
+
+## M8 retry, 12 December 2026 23:43 IST
+
+C: still had 3 MiB free. Docker 29.8.2 responded but reading the existing worker image failed with a containerd I/O error. No rebuild or cleanup attempted. The offline Trivy retry on D: matched the prior image ID and failed the gate again with 61 high findings across 20 IDs, zero critical and 14 entries listing fixes. Report saved under .local/m8-retry.json. Windows passed 70 tests in 3.47 s. Restore C: space and verify Docker storage before rebuilding, rescanning and rerunning constrained tests.
