@@ -24,3 +24,6 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 1. Continue local M3 with state bootstrap design, separate ECR stage, network, IAM, logs and ECS foundation. Define abandoned upload and exhausted job reconciliation before M4 synthetic queue tests. No poller yet.
 2. Recheck STS privately after the owner refreshes temporary credentials. Keep cloud changes and tests blocked pending identity, cost verification, reviewed plans and explicit approval. If coverage fails, seek authorized university funding.
 3. Before production, agree load and latency targets, recovery objectives, retention for logs and the operations owner. For the exam, export verified evidence locally and label all remaining gaps.
+
+
+Live recheck 2026-12-12 21:47 IST. Mumbai STS again returned InvalidClientTokenId for the active CLI credentials. Identity remains blocked pending credential refresh and another read-only check.
