@@ -35,6 +35,38 @@ run "reject_other_region" {
   expect_failures = [aws_ecr_repository.worker]
 }
 
+run "scoped_frontend_publisher" {
+  command = plan
+  variables {
+    publisher                 = { account_id = "123456789012", owner_id = "123", repo_id = "456" }
+    enable_frontend_publisher = true
+  }
+  assert {
+    condition     = one(jsondecode(aws_iam_role.frontend_publisher[0].assume_role_policy).Statement).Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:harshitgpt01@123/cloudpixels@456:environment:cloudpixels-frontend"
+    error_message = "Trust only the frontend environment for the selected repository."
+  }
+  assert {
+    condition     = alltrue([for statement in jsondecode(aws_iam_role_policy.frontend_publisher[0].policy).Statement : startswith(statement.Resource, "arn:aws:s3:::cloudpixels-demo-ui")])
+    error_message = "Frontend role must access only the UI bucket."
+  }
+}
+
+run "scoped_api_deployer" {
+  command = plan
+  variables {
+    publisher           = { account_id = "123456789012", owner_id = "123", repo_id = "456" }
+    enable_api_deployer = true
+  }
+  assert {
+    condition     = one(jsondecode(aws_iam_role.api_deployer[0].assume_role_policy).Statement).Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:harshitgpt01@123/cloudpixels@456:environment:cloudpixels-api"
+    error_message = "Trust only the API environment for the selected repository."
+  }
+  assert {
+    condition     = length([for statement in jsondecode(aws_iam_role_policy.api_deployer[0].policy).Statement : statement if contains(statement.Action, "lambda:UpdateFunctionCode") && statement.Resource == "arn:aws:lambda:ap-south-1:123456789012:function:cloudpixels-demo-api"]) == 1
+    error_message = "Limit code writes to the intended API Lambda."
+  }
+}
+
 run "scoped_publisher" {
   command = apply
   variables {
@@ -56,7 +88,8 @@ run "scoped_publisher" {
   }
   assert {
     condition = jsondecode(aws_iam_role_policy.publisher[0].policy).Statement == [
-      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken", "freetier:GetAccountPlanState"], Resource = "*" },
+      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
+      { Effect = "Allow", Action = ["s3:PutObject"], Resource = "arn:aws:s3:::${var.name}-state/approvals/consumed/*", Condition = { StringEquals = { "s3:if-none-match" = "*" } } },
       {
         Effect   = "Allow"
         Resource = aws_ecr_repository.worker.arn

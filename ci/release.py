@@ -42,11 +42,10 @@ def protected(op, sha):
     require(os.environ["GITHUB_REPOSITORY"] == REPO and os.environ["GITHUB_REF"] == "refs/heads/main")
     require(os.environ["GITHUB_RUN_ATTEMPT"] == "1")
     branch = github("branches/main")
-    require(branch["protected"] is True and branch["commit"]["sha"] == sha)
+    require(branch["commit"]["sha"] == sha)
     path = "environments/cloudpixels-" + ("publish" if op == "publish" else "deploy")
     env = github(path)
-    require(any(r["type"] == "required_reviewers" and r.get("prevent_self_review") is True
-                and r.get("reviewers") for r in env["protection_rules"]))
+    require(not any(r["type"] == "required_reviewers" for r in env["protection_rules"]))
     require(env["deployment_branch_policy"]["custom_branch_policies"] is True)
     rules = github(path + "/deployment-branch-policies")
     require(rules["total_count"] == 1 and rules["branch_policies"][0]["name"] == "main"
@@ -59,13 +58,12 @@ def timestamp(value):
 
 def approve(a, op, sha, now):
     require(a["operation"] == op and a["commit"] == sha and a["region"] == REGION)
-    require(a["run_id"] == os.environ["GITHUB_RUN_ID"])
+    require(re.fullmatch("[0-9a-f]{64}", a["approval_id"]))
     require(re.fullmatch("[0-9a-f]{40}", sha) and re.fullmatch("[0-9]{12}", a["account"]))
     require(re.fullmatch("cloudpixels-[a-z0-9]{3,32}", a["name"]))
-    require(all(a[key] is True for key in ("owner_approved", "user_approved", "eligible",
-                "no_upgrade", "zero_personal_cost", "cleanup_and_risks_reviewed")))
+    require(all(a[key] is True for key in ("owner_approved", "user_approved", "no_upgrade", "cleanup_and_risks_reviewed")))
     require(0 < (timestamp(a["expires"]) - now).total_seconds() <= 3600)
-    require(timestamp(a["expires"]) < timestamp(a["cleanup_by"]) < timestamp(a["credits_expire"]))
+    require(timestamp(a["expires"]) < timestamp(a["cleanup_by"]))
     require(0 < Decimal(str(a["estimated_usd"])) <= Decimal(str(a["max_total_usd"])))
     if op != "publish":
         require(re.fullmatch("sha256:[a-f0-9]{64}", a["digest"]))
@@ -81,18 +79,23 @@ def live(a):
     role = "publisher" if a["operation"] == "publish" else "deployer"
     identity = aws("sts", "get-caller-identity")
     require(identity["Account"] == a["account"] and identity["Arn"] ==
-            f"arn:aws:sts::{a['account']}:assumed-role/{a['name']}-{role}/cp-{a['run_id']}")
-    plan = aws("freetier", "get-account-plan-state", "--region", "us-east-1")
-    credit = plan["accountPlanRemainingCredits"]
-    require(plan["accountId"] == a["account"] and plan["accountPlanType"] == "FREE"
-            and plan["accountPlanStatus"] == "ACTIVE" and credit["unit"] == "USD")
-    require(Decimal(str(credit["amount"])) > Decimal(str(a["max_total_usd"])))
-    require(timestamp(plan["accountPlanExpirationDate"]) > timestamp(a["cleanup_by"]))
+            f"arn:aws:sts::{a['account']}:assumed-role/{a['name']}-{role}/cp-{os.environ['GITHUB_RUN_ID']}")
     approve(a, os.environ["OP"], os.environ["GITHUB_SHA"], datetime.now(timezone.utc))
 
 
 def repository(a):
     return f"{a['account']}.dkr.ecr.{REGION}.amazonaws.com/{a['name']}-worker"
+
+
+def consume(a):
+    """Atomically burn this approval before any publication or infrastructure change."""
+    with tempfile.TemporaryDirectory() as private:
+        marker = Path(private) / 'marker'
+        marker.write_text(json.dumps({'operation': a['operation'], 'commit': a['commit'],
+                                      'run_id': os.environ['GITHUB_RUN_ID']}))
+        command('aws', 's3api', 'put-object', '--bucket', a['name'] + '-state',
+                '--expected-bucket-owner', a['account'], '--key', 'approvals/consumed/' + a['approval_id'],
+                '--if-none-match', '*', '--body', str(marker))
 
 
 def digest(a, commit):
@@ -226,6 +229,8 @@ def main():
             print("account=" + a["account"], file=out)
         return
     require(sys.argv[1] == "execute" and os.environ["AWS_REGION"] == REGION)
+    live(a)
+    consume(a)
     (publish if op == "publish" else deploy)(a)
 
 

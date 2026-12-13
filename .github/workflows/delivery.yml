@@ -1,0 +1,178 @@
+name: CloudPixels delivery
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: cloudpixels-delivery
+  cancel-in-progress: false
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+  changes:
+    needs: checks
+    if: ${{ vars.CLOUDPIXELS_CD_ENABLED == 'true' && github.repository == 'harshitgpt01/cloudpixels' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      api: ${{ steps.changed.outputs.api }}
+      frontend: ${{ steps.changed.outputs.frontend }}
+      worker: ${{ steps.changed.outputs.worker }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 ci/delivery_changes.py "$BEFORE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+  api:
+    needs: [checks, changes]
+    if: ${{ needs.checks.result == 'success' && needs.changes.outputs.api == 'true' && vars.CLOUDPIXELS_CD_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: cloudpixels-api
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+      CLOUDPIXELS_NAME: ${{ vars.CLOUDPIXELS_NAME }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+      - name: Build Lambda artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/cp"
+          PYTHON=python3.12 api/package.sh "$RUNNER_TEMP/cp/api.zip"
+          python3.12 ui_server/package.py "$RUNNER_TEMP/cp/ui.zip"
+          python3.12 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from api.handler import handler' "$RUNNER_TEMP/cp/api.zip"
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          aws-region: ap-south-1
+          role-to-assume: ${{ vars.CLOUDPIXELS_API_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+          role-session-name: cp-${{ github.run_id }}
+      - name: Plan and deploy API code only
+        run: |
+          python3 ci/api_delivery.py
+  frontend:
+    needs: [checks, changes, api]
+    if: ${{ always() && needs.checks.result == 'success' && needs.changes.result == 'success' && (needs.api.result == 'success' || needs.api.result == 'skipped') && needs.changes.outputs.frontend == 'true' && vars.CLOUDPIXELS_CD_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: cloudpixels-frontend
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+      CLOUDPIXELS_NAME: ${{ vars.CLOUDPIXELS_NAME }}
+      VITE_API_BASE_URL: ${{ vars.CLOUDPIXELS_API_URL }}
+      VITE_COGNITO_AUTHORITY: ${{ vars.CLOUDPIXELS_COGNITO_AUTHORITY }}
+      VITE_COGNITO_DOMAIN: ${{ vars.CLOUDPIXELS_COGNITO_DOMAIN }}
+      VITE_COGNITO_CLIENT_ID: ${{ vars.CLOUDPIXELS_COGNITO_CLIENT_ID }}
+      VITE_COGNITO_REDIRECT_URI: ${{ vars.CLOUDPIXELS_CALLBACK_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check public configuration
+        run: python3 ci/frontend_config.py
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          aws-region: ap-south-1
+          role-to-assume: ${{ vars.CLOUDPIXELS_FRONTEND_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+          role-session-name: cp-${{ github.run_id }}
+      - name: Install pinned AWS SDK
+        run: python3 -m pip install --user --only-binary=:all: -r api/requirements-lambda.txt
+      - name: Publish and verify frontend
+        run: python3 ci/frontend_delivery.py
+  worker_publish:
+    needs: [checks, changes]
+    if: ${{ needs.checks.result == 'success' && needs.changes.outputs.worker == 'true' && vars.CLOUDPIXELS_CD_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: cloudpixels-publish
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+      CLOUDPIXELS_NAME: ${{ vars.CLOUDPIXELS_NAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and scan worker
+        run: |
+          docker build --platform linux/amd64 --load --provenance=false --target worker -t "cloudpixels:$GITHUB_SHA" .
+          docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges "cloudpixels:$GITHUB_SHA" python - < tests/runtime_check.py
+          docker save -o "$RUNNER_TEMP/worker.tar" "cloudpixels:$GITHUB_SHA"
+          docker run --rm --mount "type=bind,source=$RUNNER_TEMP/worker.tar,target=/tmp/worker.tar,readonly" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --input /tmp/worker.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          aws-region: ap-south-1
+          role-to-assume: ${{ vars.CLOUDPIXELS_PUBLISHER_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+          role-session-name: cp-${{ github.run_id }}
+      - id: publish
+        run: echo "digest=$(python3 ci/worker_delivery.py publish)" >> "$GITHUB_OUTPUT"
+  worker_deploy:
+    needs: [checks, changes, worker_publish]
+    if: ${{ needs.checks.result == 'success' && needs.worker_publish.result == 'success' && needs.changes.outputs.worker == 'true' && vars.CLOUDPIXELS_CD_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: cloudpixels-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+      CLOUDPIXELS_NAME: ${{ vars.CLOUDPIXELS_NAME }}
+      WORKER_LOG_DAYS: ${{ vars.CLOUDPIXELS_WORKER_LOG_DAYS }}
+      VITE_API_BASE_URL: ${{ vars.CLOUDPIXELS_API_URL }}
+      NEW_DIGEST: ${{ needs.worker_publish.outputs.digest }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+      - name: Select pipeline backend
+        run: cp infra/pipeline/backend.tf.template infra/pipeline/backend.tf
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          aws-region: ap-south-1
+          role-to-assume: ${{ vars.CLOUDPIXELS_DEPLOYER_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+          role-session-name: cp-${{ github.run_id }}
+      - id: previous
+        run: echo "digest=$(python3 ci/worker_delivery.py current)" >> "$GITHUB_OUTPUT"
+      - id: rollout
+        run: |
+          python3 ci/worker_delivery.py rollout "$NEW_DIGEST"
+          aws ecs wait services-stable --cluster "$CLOUDPIXELS_NAME-worker" --services "$CLOUDPIXELS_NAME-worker"
+          python3 ci/worker_delivery.py verify "$NEW_DIGEST"
+      - name: Roll back using a fresh validated plan
+        if: ${{ failure() && steps.rollout.outcome == 'failure' && steps.previous.outcome == 'success' }}
+        env:
+          PREVIOUS_DIGEST: ${{ steps.previous.outputs.digest }}
+        run: |
+          python3 ci/worker_delivery.py rollout "$PREVIOUS_DIGEST"
+          aws ecs wait services-stable --cluster "$CLOUDPIXELS_NAME-worker" --services "$CLOUDPIXELS_NAME-worker"
+          python3 ci/worker_delivery.py verify "$PREVIOUS_DIGEST"

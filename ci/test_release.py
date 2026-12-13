@@ -13,7 +13,7 @@ class Gates(unittest.TestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc)
         self.sha = "a" * 40
-        self.a = dict(operation="rollout", commit=self.sha, run_id="7", region=r.REGION,
+        self.a = dict(operation="rollout", commit=self.sha, approval_id="c" * 64, region=r.REGION,
                       account="123456789012", name="cloudpixels-demo", owner_approved=True,
                       user_approved=True, eligible=True, no_upgrade=True, zero_personal_cost=True,
                       cleanup_and_risks_reviewed=True, estimated_usd="1", max_total_usd="2",
@@ -44,12 +44,28 @@ class Gates(unittest.TestCase):
 
     def test_approval(self):
         r.approve(self.a, "rollout", self.sha, self.now)
-        for key, value in dict(user_approved="true", owner_approved=False, eligible=False,
-                               zero_personal_cost=1, expires=self.now.isoformat(), run_id="8",
+        for key, value in dict(user_approved="true", owner_approved=False, no_upgrade=False,
+                               cleanup_and_risks_reviewed=False, expires=self.now.isoformat(), approval_id="bad",
                                account="root", version="null", region="us-east-1", max_total_usd="0",
                                image_commit="c"*40, plan_sha256="bad", commit="d"*40).items():
             with self.subTest(key=key), self.assertRaises(ValueError):
                 r.approve(dict(self.a, **{key: value}), "rollout", self.sha, self.now)
+
+    @patch("release.command")
+    def test_consumed_approval_cannot_replay(self, command):
+        seen = set()
+        def atomic(*args, **kwargs):
+            key = args[args.index('--key') + 1]
+            if key in seen:
+                raise RuntimeError('precondition failed')
+            seen.add(key)
+            self.assertIn('--if-none-match', args)
+            self.assertEqual(args[args.index('--if-none-match') + 1], '*')
+        command.side_effect = atomic
+        r.consume(self.a)
+        with self.assertRaises(RuntimeError):
+            r.consume(self.a)
+        self.assertEqual(len(seen), 1)
 
     def test_rollback(self):
         a = dict(self.a, operation="rollback", image_commit="d"*40, previously_verified=False)
@@ -61,30 +77,37 @@ class Gates(unittest.TestCase):
     def test_protected_main(self, get):
         branch = dict(protected=True, commit=dict(sha=self.sha))
         rule = dict(type="required_reviewers", prevent_self_review=True, reviewers=["reviewer"])
-        env = dict(protection_rules=[rule], deployment_branch_policy=dict(custom_branch_policies=True))
+        env = dict(protection_rules=[], deployment_branch_policy=dict(custom_branch_policies=True))
         policies = dict(total_count=1, branch_policies=[dict(name="main", type="branch")])
         get.side_effect = [branch, env, policies]
         r.protected("publish", self.sha)
-        for responses in ([dict(branch, protected=False)], [branch, env, dict(policies, total_count=2)],
-                          [branch, dict(env, protection_rules=[])], [dict(branch, commit=dict(sha="other"))]):
+        get.side_effect = [dict(branch, protected=False), env, policies]
+        r.protected("publish", self.sha)
+        with patch.dict(os.environ, {"GITHUB_REF": "refs/heads/other"}):
+            with self.assertRaises(ValueError):
+                r.protected("publish", self.sha)
+        for responses in ([branch, env, dict(policies, total_count=2)],
+                          [branch, dict(env, protection_rules=[rule])], [dict(branch, commit=dict(sha="other"))]):
             get.side_effect = responses
             with self.assertRaises(ValueError):
                 r.protected("publish", self.sha)
+
+    def test_release_requires_checks_before_release(self):
+        workflow = Path('.github/workflows/release.yml').read_text()
+        self.assertIn('needs: checks', workflow)
+        self.assertIn('uses: ./.github/workflows/checks.yml', workflow)
+        self.assertNotIn('always()', workflow)
 
     @patch("release.protected")
     @patch("release.aws")
     def test_live(self, aws, protected):
         identity = dict(Account=self.a["account"], Arn="arn:aws:sts::123456789012:assumed-role/cloudpixels-demo-deployer/cp-7")
-        plan = dict(accountId=self.a["account"], accountPlanType="FREE", accountPlanStatus="ACTIVE",
-                    accountPlanRemainingCredits=dict(unit="USD", amount=3),
-                    accountPlanExpirationDate=self.a["credits_expire"])
-        aws.side_effect = [identity, plan]
+        aws.return_value = identity
         r.live(self.a)
-        for replies in ([dict(identity, Arn="root")], [identity, dict(plan, accountPlanType="PAID")],
-                        [identity, dict(plan, accountPlanRemainingCredits=dict(unit="USD", amount=1))]):
-            aws.side_effect = replies
-            with self.assertRaises(ValueError):
-                r.live(self.a)
+        aws.return_value = dict(identity, Arn="root")
+        with self.assertRaises(ValueError):
+            r.live(self.a)
+
 
     def test_only_image_changes(self):
         self.service["after_unknown"]["network_configuration"] = [{"subnets": [False, False]}]

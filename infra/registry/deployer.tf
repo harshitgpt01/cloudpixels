@@ -40,7 +40,8 @@ resource "aws_iam_role_policy" "deployer" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["freetier:GetAccountPlanState"], Resource = "*" },
+      { Effect = "Allow", Action = ["s3:PutObject"], Resource = "${local.state_bucket}/approvals/consumed/*",
+      Condition = { StringEquals = { "s3:if-none-match" = "*" } } },
       { Effect = "Allow", Action = ["ecr:BatchGetImage"], Resource = aws_ecr_repository.worker.arn },
       { Effect = "Allow", Action = ["s3:ListBucket"], Resource = local.state_bucket,
       Condition = { StringLike = { "s3:prefix" = ["pipeline/*", "env:/*"] } } },

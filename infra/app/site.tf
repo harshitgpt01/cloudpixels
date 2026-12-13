@@ -2,6 +2,10 @@ resource "aws_s3_bucket" "ui" {
   bucket        = "${var.name}-ui"
   force_destroy = false
 }
+resource "aws_s3_bucket_versioning" "ui" {
+  bucket = aws_s3_bucket.ui.id
+  versioning_configuration { status = "Enabled" }
+}
 resource "aws_s3_bucket_public_access_block" "ui" {
   bucket                  = aws_s3_bucket.ui.id
   block_public_acls       = true
