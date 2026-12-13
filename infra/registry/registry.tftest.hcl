@@ -107,6 +107,19 @@ run "deployer_needs_identity" {
   expect_failures = [var.enable_deployer]
 }
 
+run "reject_foreign_issuer" {
+  command = plan
+  variables {
+    publisher       = { account_id = "123456789012", owner_id = "123", repo_id = "456" }
+    enable_deployer = true
+  }
+  override_data {
+    target = data.aws_iam_openid_connect_provider.github
+    values = { arn = "arn:aws:iam::999999999999:oidc-provider/token.actions.githubusercontent.com" }
+  }
+  expect_failures = [aws_iam_role.publisher]
+}
+
 run "separate_release_role" {
   command = apply
   variables {
@@ -114,7 +127,17 @@ run "separate_release_role" {
     enable_deployer = true
   }
   assert {
-    condition     = one(jsondecode(aws_iam_role.deployer[0].assume_role_policy).Statement).Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:harshitgpt01@123/cloudpixels@456:environment:cloudpixels-deploy"
+    condition = one(jsondecode(aws_iam_role.deployer[0].assume_role_policy).Statement) == {
+      Effect    = "Allow"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Principal = { Federated = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com" }
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "repo:harshitgpt01@123/cloudpixels@456:environment:cloudpixels-deploy"
+        }
+      }
+    }
     error_message = "Publishing must not grant deployment."
   }
   assert {
@@ -125,7 +148,20 @@ run "separate_release_role" {
     error_message = "Scope task inspection to the worker cluster."
   }
   assert {
-    condition     = [for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "s3:DeleteObject")] == ["arn:aws:s3:::cloudpixels-demo-state/pipeline/terraform.tfstate.tflock"] && alltrue([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : !contains(s.Action, "iam:PassRole") || try(length(s.Resource) == 2 && s.Condition.StringEquals["iam:PassedToService"] == "ecs-tasks.amazonaws.com", false)])
-    error_message = "Only remove the pipeline lock and pass task roles to ECS."
+    condition = (
+      one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "s3:DeleteObject")]) == "arn:aws:s3:::cloudpixels-demo-state/pipeline/terraform.tfstate.tflock" &&
+      one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "s3:GetObjectVersion")]) == "arn:aws:s3:::cloudpixels-demo-state/reviewed/*" &&
+      one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "ecs:UpdateService")]) == "arn:aws:ecs:ap-south-1:123456789012:service/cloudpixels-demo-worker/cloudpixels-demo-worker"
+    )
+    error_message = "Restrict state lock deletion, reviewed plan reads and service updates."
+  }
+  assert {
+    condition = one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s if contains(s.Action, "iam:PassRole")]) == {
+      Effect    = "Allow"
+      Action    = ["iam:PassRole"]
+      Resource  = ["arn:aws:iam::123456789012:role/cloudpixels-demo-runtime", "arn:aws:iam::123456789012:role/cloudpixels-demo-execution"]
+      Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } }
+    }
+    error_message = "Only pass the exact runtime and execution roles to ECS tasks."
   }
 }

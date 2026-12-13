@@ -8,7 +8,9 @@
 |---|---|
 | source | Validate Actions YAML with actionlint and scan full fetched Git history with redacted Gitleaks output. SHA-256 checks precede tool extraction. |
 | worker | Run pytest offline as a non-root user under the README limits. Check the final image separately for image codecs, trusted CAs, non-root execution, missing configuration and absence of packaging and test tools. Scan the saved worker image with digest-pinned Trivy. |
-| terraform | Check formatting, initialize without backends using read-only provider locks, validate and run mock tests for access, bootstrap, registry and pipeline. |
+| app | Run API and UI server tests and import the packaged Lambda handlers. |
+| frontend | Install locked dependencies and build the TypeScript UI. |
+| terraform | Check formatting, initialize without backends using read-only provider locks, validate and run mock tests for access, bootstrap, registry, pipeline and app. |
 
 Proposed initial policy enforced by the workflow file means any high or critical vulnerability blocks the worker check, including findings without a fix. Tool or database download failures also fail the job. Review distribution advisories and affected code before changing this policy. A passing workflow becomes a merge requirement only after the repository owner configures and verifies branch rules. Hosted CI passed on 301587a. Required-check enforcement remains open.
 
@@ -37,9 +39,9 @@ The role follows [AWS ECR push permissions](https://docs.aws.amazon.com/AmazonEC
 
 ## Release and rollback controls
 
-See the [manual release runbook](RELEASE.md) for the disabled workflow and pending owner setup. The checks workflow cannot deploy even if every check passes.
+See the [worker release runbook](RELEASE.md) for the separate, default-off workflow that follows successful main checks. Publication and rollout each wait for independent approval.
 
-1. Protect main and review changes to workflows, roles and Terraform. Require the three checks on the exact release revision. Verify a failing fixture blocks promotion in an isolated PR. Never run untrusted PR code in a privileged release job.
+1. Protect main and review changes to workflows, roles and Terraform. Require all five checks on the exact release revision. Verify a failing fixture blocks promotion in an isolated PR. Never run untrusted PR code in a privileged release job.
 2. Confirm owner authorization, temporary credential source, intended AWS account and Mumbai region. Estimate and communicate gross exposure and cleanup costs; recheck scope before each operation. The existing disabled release workflow currently enforces additional credit and zero-spend checks; changing that code requires separate review.
 3. Verify [protected environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) support the required reviewers, self-review restrictions and main-only access. Restrict [AWS OIDC trust](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) to the exact repository and environment subject and STS audience. Use separate minimal publisher, planning and deployment permissions. No trust wildcard for forks or branches.
 4. After approval for the exact publication, scan and push the same immutable worker image to the dedicated ECR repository. Resolve and record the registry digest. Verify it belongs to the approved repository and commit.

@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import unittest
+from tempfile import TemporaryDirectory
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -9,7 +10,7 @@ from unittest.mock import patch
 import release as r
 
 
-class Gates(unittest.TestCase):
+class ReleaseFixture(unittest.TestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc)
         self.sha = "a" * 40
@@ -41,6 +42,87 @@ class Gates(unittest.TestCase):
                          resource_changes=[
                              dict(address="aws_ecs_task_definition.worker[0]", change=self.task),
                              dict(address="aws_ecs_service.worker[0]", change=self.service)])
+        self.run = dict(id=42, event="push", head_repository={"full_name": r.REPO},
+                        head_branch="main", head_sha=self.sha, conclusion="success",
+                        path=".github/workflows/checks.yml", run_attempt=1)
+        self.jobs = [dict(name=name, conclusion="success", head_sha=self.sha)
+                     for name in ("worker", "app", "source", "terraform", "frontend")]
+
+
+class Gates(ReleaseFixture):
+    @patch("release.github")
+    def test_automatic_source(self, get):
+        get.return_value = dict(total_count=5, jobs=self.jobs)
+        event = dict(action="completed", workflow_run=self.run)
+        r.source("workflow_run", event, "publish", self.sha)
+        get.assert_called_once_with("actions/runs/42/attempts/1/jobs?per_page=100")
+        for key, value in dict(event="pull_request", head_repository={"full_name": "fork/repo"},
+                               head_branch="other", head_sha="b"*40, conclusion="failure",
+                               path=".github/workflows/other.yml", run_attempt=2).items():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                r.source("workflow_run", dict(event, workflow_run=dict(self.run, **{key: value})),
+                         "publish", self.sha)
+        with self.assertRaises(ValueError):
+            r.source("workflow_run", event, "rollback", self.sha)
+        with self.assertRaises(ValueError):
+            r.source("pull_request", event, "publish", self.sha)
+        self.assertEqual(get.call_count, 1)
+
+    @patch("release.github")
+    def test_incomplete_or_untrusted_checks(self, get):
+        event = dict(action="completed", workflow_run=self.run)
+        for changes in (dict(conclusion="skipped"), dict(conclusion="failure"),
+                        dict(name="app"), dict(head_sha="c"*40)):
+            get.return_value = dict(total_count=5, jobs=[dict(self.jobs[0], **changes), *self.jobs[1:]])
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                r.source("workflow_run", event, "publish", self.sha)
+        get.return_value = dict(total_count=6, jobs=self.jobs)
+        with self.assertRaises(ValueError):
+            r.source("workflow_run", event, "publish", self.sha)
+
+    def test_manual_scope(self):
+        event = {"inputs": {"operation": "rollback"}}
+        r.source("workflow_dispatch", event, "rollback", self.sha)
+        with self.assertRaises(ValueError):
+            r.source("workflow_dispatch", event, "publish", self.sha)
+
+    @patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_run")
+    def test_automatic_rollout_digest(self):
+        for published in ("", "sha256:" + "a"*64):
+            with patch.dict(os.environ, PUBLISHED_DIGEST=published), self.assertRaises(ValueError):
+                r.approve(self.a, "rollout", self.sha, self.now)
+        with patch.dict(os.environ, PUBLISHED_DIGEST=self.a["digest"]):
+            r.approve(self.a, "rollout", self.sha, self.now)
+
+    @patch("release.github")
+    @patch("release.publish")
+    @patch("release.deploy")
+    def test_chain(self, deploy, publish, get):
+        get.return_value = dict(total_count=5, jobs=self.jobs)
+        publish.return_value = self.a["digest"]
+        deploy.return_value = (3, 0)
+        with TemporaryDirectory() as folder, patch.object(r.sys, "argv", ["release.py", "execute"]):
+            event, output = Path(folder) / "event", Path(folder) / "out"
+            event.write_text(json.dumps(dict(action="completed", workflow_run=self.run)))
+            report = Path(folder) / "summary"
+            with patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_run", GITHUB_EVENT_PATH=str(event),
+                            GITHUB_STEP_SUMMARY=str(report),
+                            GITHUB_OUTPUT=str(output), AWS_REGION=r.REGION, OP="publish",
+                            APPROVAL=json.dumps(dict(self.a, operation="publish"))):
+                r.main()
+                publish.assert_called_once()
+                deploy.assert_not_called()
+                self.assertEqual(output.read_text(), "digest=" + self.a["digest"] + "\n")
+                os.environ.update(OP="rollout", APPROVAL=json.dumps(self.a),
+                                  PUBLISHED_DIGEST=output.read_text().strip().split("=")[1])
+                r.main()
+                deploy.assert_called_once_with(self.a)
+                text = report.read_text()
+                self.assertIn("Stable ECS revision 3", text)
+                self.assertIn("Idle service", text)
+                self.assertEqual(text.count(self.a["digest"]), 2)
+                for key in ("account", "name", "plan_sha256"):
+                    self.assertNotIn(self.a[key], text)
 
     def test_approval(self):
         r.approve(self.a, "rollout", self.sha, self.now)
@@ -61,7 +143,8 @@ class Gates(unittest.TestCase):
     def test_protected_main(self, get):
         branch = dict(protected=True, commit=dict(sha=self.sha))
         rule = dict(type="required_reviewers", prevent_self_review=True, reviewers=["reviewer"])
-        env = dict(protection_rules=[rule], deployment_branch_policy=dict(custom_branch_policies=True))
+        env = dict(can_admins_bypass=False, protection_rules=[rule],
+                   deployment_branch_policy=dict(custom_branch_policies=True))
         policies = dict(total_count=1, branch_policies=[dict(name="main", type="branch")])
         get.side_effect = [branch, env, policies]
         r.protected("publish", self.sha)
@@ -70,6 +153,21 @@ class Gates(unittest.TestCase):
             get.side_effect = responses
             with self.assertRaises(ValueError):
                 r.protected("publish", self.sha)
+
+    @patch("release.github")
+    def test_administrator_bypass(self, get):
+        for op in ("publish", "rollout", "rollback"):
+            for settings in ({}, {"can_admins_bypass": True}):
+                get.return_value = settings
+                with self.subTest(op=op, settings=settings), self.assertRaises(ValueError):
+                    r.environment(op)
+
+    def test_reject_tag_removal(self):
+        for change in (self.service, self.task):
+            change["before"]["tags_all"] = {"preexisting": "keep"}
+            with self.assertRaises(ValueError):
+                r.review(self.plan, self.a)
+            del change["before"]["tags_all"]
 
     @patch("release.protected")
     @patch("release.aws")

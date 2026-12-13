@@ -40,6 +40,10 @@ resource "aws_iam_role" "publisher" {
       error_message = "The publisher account does not match the approved account."
     }
     precondition {
+      condition     = data.aws_iam_openid_connect_provider.github[0].arn == "arn:aws:iam::${var.publisher.account_id}:oidc-provider/${local.github_issuer}"
+      error_message = "The GitHub issuer must belong to the approved account."
+    }
+    precondition {
       condition     = contains(data.aws_iam_openid_connect_provider.github[0].client_id_list, "sts.amazonaws.com")
       error_message = "The GitHub identity provider must accept the AWS STS audience."
     }
