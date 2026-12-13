@@ -2,11 +2,28 @@
 
 No deployment is authorized. Bootstrap, registry and pipeline include opt-in Mumbai backend templates with account restrictions and state locking. See the [release runbook](RELEASE.md) for temporary credentials, optional identity provider setup and the separate deployment role. Keep machine-specific configuration, state and plans outside Git. Do not use the default profile for this project.
 
-## Proposed operator access
+## Operator access
 
 The standalone [access stage](../infra/access) is for an owner who lacks a delegated identity. Review the specific account and plan before authorizing any change. It creates one IAM user and attaches [SignInLocalDevelopmentAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SignInLocalDevelopmentAccess.html). Review the current managed policy version before applying because AWS can change it. IAM is global. The provider uses Mumbai and requires one approved account. Keep local state encrypted and access controlled.
 
 This stage grants no resource management permissions. It creates no login profile or access key. After a separate review the owner can set a private console password and enroll MFA directly in AWS, then use temporary CLI sessions. Verify the new identity before reviewing any additional role. Never share passwords or MFA codes. Do not use the root session for routine deployments. Deactivation, policy removal and deletion require separate authorization.
+
+## State bucket permissions and cost
+
+The [optional bootstrap role](../infra/access/bootstrap.tf) defaults to off. The proposed access plan takes a private environment prefix and an explicit RFC3339 start time. Only the operator can assume the role. Both trust and access expire one hour after the start. Only bucket configuration is in scope. No state objects, IAM administration, application deployment or OIDC setup belong in this step.
+
+Before activation, confirm a new, unused bucket name. Review the role plan and bucket plan separately. The [S3 permissions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-with-s3-policy-actions.html) allow bucket policy and public access block changes, which could persist beyond the role window. Apply only the reviewed configuration, verify the TLS denial, encryption, versioning and all public access blocks, and inspect the resulting policy before storing anything. Stop on unexpected resources or denied provider reads. Time limits do not prevent policies from granting persistent access. Removing the role and migrating state each require separate approval.
+
+**Illustrative USD estimate for Mumbai state storage only.** The [regional AWS S3 price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-south-1/index.json) published 10 December 2026 gives the following first-tier rates. The scenario includes later state activity.
+
+| Usage assumption | Unit price | USD |
+|---|---:|---:|
+| 0.1 GB-month of S3 Standard including retained versions | 0.025 per GB-month | 0.0025 |
+| 200 Tier 1 requests | 0.000005 per request | 0.0010 |
+| 1,000 Tier 2 requests | 0.0000004 per request | 0.0004 |
+| Total before credits and taxes | | 0.0039 |
+
+This estimate assumes no chargeable transfer, additional services or excess requests. It is not a spending cap. Versions accrue storage until removed. Verify the actual inventory, usage, credit eligibility, remaining coverage, expiry and cleanup exposure before approval. Keep the application and remote backend disabled while personal charges remain possible.
 
 ## Proposed sequence for review
 
