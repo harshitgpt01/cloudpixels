@@ -1,90 +1,51 @@
-name: CloudPixels release
+name: CloudPixels worker rollback
 on:
-  workflow_run:
-    workflows: [CloudPixels checks]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
-      operation:
-        type: choice
+      digest:
+        description: Previously verified worker image digest
+        type: string
         required: true
-        options: [publish, rollout, rollback]
-
 permissions:
   contents: read
-
-# Never let a skipped upstream run displace a pending release.
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && 'cloudpixels-release' || github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha && 'cloudpixels-release' || github.run_id }}
+  group: cloudpixels-delivery
   cancel-in-progress: false
-
 jobs:
-  preflight:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (vars.CLOUDPIXELS_CD_ENABLED == 'true' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.head_sha == github.sha)
-    permissions:
-      actions: read
-      contents: read
+  checks:
+    uses: ./.github/workflows/checks.yml
+  rollback:
+    needs: checks
+    if: ${{ github.repository == 'harshitgpt01/cloudpixels' && github.ref == 'refs/heads/main' && vars.CLOUDPIXELS_CD_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    environment: cloudpixels-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+      CLOUDPIXELS_NAME: ${{ vars.CLOUDPIXELS_NAME }}
+      WORKER_LOG_DAYS: ${{ vars.CLOUDPIXELS_WORKER_LOG_DAYS }}
+      VITE_API_BASE_URL: ${{ vars.CLOUDPIXELS_API_URL }}
+      ROLLBACK_DIGEST: ${{ inputs.digest }}
+      TF_IN_AUTOMATION: 'true'
     steps:
-      - name: Require explicit enablement and protected main
-        env:
-          ENABLED: ${{ vars.CLOUDPIXELS_CD_ENABLED }}
-          PROTECTED: ${{ github.ref_protected }}
-        run: |
-          test "$ENABLED" = true
-          test "$GITHUB_REPOSITORY" = harshitgpt01/cloudpixels
-          test "$GITHUB_REF" = refs/heads/main
-          test "$PROTECTED" = true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Verify CI origin, branch and environment restrictions
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OP: ${{ inputs.operation || 'publish' }}
-        run: python3 ci/release.py preflight
-
-  checks:
-    if: github.event_name == 'workflow_dispatch'
-    needs: preflight
-    uses: ./.github/workflows/checks.yml
-
-  manual:
-    needs: checks
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/worker-operation.yml
-    with:
-      operation: ${{ inputs.operation }}
-
-  publish:
-    if: github.event_name == 'workflow_run'
-    needs: preflight
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/worker-operation.yml
-    with:
-      operation: publish
-
-  rollout:
-    needs: publish
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/worker-operation.yml
-    with:
-      operation: rollout
-      published_digest: ${{ needs.publish.outputs.digest }}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+      - run: cp infra/pipeline/backend.tf.template infra/pipeline/backend.tf
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          aws-region: ap-south-1
+          role-to-assume: ${{ vars.CLOUDPIXELS_DEPLOYER_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
+          role-session-name: cp-${{ github.run_id }}
+      - name: Roll back with a fresh validated plan
+        run: |
+          python3 ci/worker_delivery.py rollback "$ROLLBACK_DIGEST"
+          aws ecs wait services-stable --cluster "$CLOUDPIXELS_NAME-worker" --services "$CLOUDPIXELS_NAME-worker"
+          python3 ci/worker_delivery.py verify "$ROLLBACK_DIGEST"

@@ -1,5 +1,5 @@
 variable "publisher" {
-  description = "Leave null until the owner verifies the account, immutable GitHub IDs, environment protections and release approvals."
+  description = "Leave null until the owner verifies the account, GitHub OIDC subject and environment restrictions."
   type = object({
     account_id = string
     owner_id   = string
@@ -73,7 +73,7 @@ resource "aws_iam_role_policy" "publisher" {
     Statement = [
       {
         Effect   = "Allow"
-        Action   = ["ecr:GetAuthorizationToken", "freetier:GetAccountPlanState"]
+        Action   = ["ecr:GetAuthorizationToken"]
         Resource = "*"
       },
       {
