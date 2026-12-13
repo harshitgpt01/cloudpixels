@@ -1,5 +1,7 @@
 # API and UI deployment proposal — plan only
 
+> **Historical proposal, superseded:** CloudFront and invite-only assumptions below were not the final deployment. Use [app operations](HTTP_RECOVERY.md) and [current status](PROJECT_STATUS.md) for the deployed architecture and procedures. Do not apply the historical plans.
+
 > Implementation update: the single app stage, Lambda packaging and PKCE client are now implemented. See [App stage runbook](APP_STAGE.md) for the current plan and deployment sequence. The proposal below records the earlier design; its statements about missing implementation and separate UI/API states have been superseded.
 
 13 December 2026. Target the friend-owned AWS account, `ap-south-1` for regional resources, and the existing approved CloudPixels prefix and pipeline state. CloudFront is global. This is a design review, **not a Terraform execution plan**: there is no Terraform configuration yet for the new API, Cognito, Lambda or UI resources and no refreshed, account-specific plan has been generated for them. The only prepared Terraform change is the default-off image-bucket CORS in `infra/pipeline/storage.tf`. No apply, publication, invitations, cloud smoke test or cleanup is authorized by this proposal.

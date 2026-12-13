@@ -1,82 +1,62 @@
 # CloudPixels
 
-UC15 asynchronous thumbnail service. See [approved design and rubric](docs/REQUIREMENTS.md), [current evidence](docs/PROJECT_STATUS.md) and [release checks](docs/PRODUCTION.md).
+CloudPixels is a UC15 event-driven image processing demo. A user signs up with email, signs in, selects a JPEG, PNG or WebP image, optionally supplies resize bounds, and uploads it. The worker creates an aspect-preserving thumbnail fitting within **300 × 300**, plus an optional custom-sized variant. The page shows upload and processing status, previews and downloads, and a My Images library for the signed-in user's jobs.
 
-The local API contract, browser mock, setup commands and future deployment wiring are described in [API documentation](docs/API.md). The API and UI have not been deployed.
-
-## Local checks
-
-Use CPython 3.14.10. In PowerShell from a clean checkout, use the full path to python.exe if the Windows app alias takes precedence.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider
+```mermaid
+flowchart LR
+  B[Browser: React UI] -->|HTTPS| GW[API Gateway HTTP API]
+  B <-->|sign up / sign in with PKCE| C[Cognito hosted pages]
+  GW -->|public UI routes| U[Frontend Lambda]
+  U -->|read private build| UI[Private UI S3 bucket]
+  GW -->|JWT-protected job routes| A[API Lambda]
+  A <--> D[(DynamoDB jobs)]
+  A -->|signed PUT / GET grants| B
+  B -->|upload| I[Private input S3]
+  I -->|object notification| Q[SQS queue]
+  Q -->|poll| W[ECS Fargate worker]
+  Q -->|failed messages| DLQ[Dead-letter queue]
+  W -->|read / write status| D
+  W -->|processed variants| O[Private output S3]
+  B -->|signed preview / download| O
 ```
 
-On Linux use python3.14 and .venv/bin/python. Tests use synthetic images and require no AWS account. Runtime packages are pinned separately from test tools. Keep local fixtures and unredacted evidence under .local/ and evidence/raw/ respectively.
+The deployed frontend is served through API Gateway and the frontend Lambda from private S3, not a CloudFront distribution. The worker is a container, published through ECR; CloudWatch and ECS Service Auto Scaling respond to queue depth. See [infrastructure](docs/INFRASTRUCTURE.md), the [API contract](docs/API.md), and [current status and evidence](docs/PROJECT_STATUS.md).
 
-## Offline worker demo
+## Run locally
 
-After the local setup, run this command from the repository root.
+To try the complete browser interaction **in mock mode**, without Cognito or AWS, make sure `VITE_API_BASE_URL` is unset and run:
 
-```powershell
-.\.venv\Scripts\python.exe -m tests.local_demo
+```bash
+cd frontend
+npm ci
+npm run dev
 ```
 
-Open the printed folder under `.local/` to compare `input.png` (1920 × 1080) and `thumbnail.png` (300 × 169). Check `report.json` for the output checksum, one processing attempt, one output write and two acknowledgements. The demo delivers the same event twice. It uses the real worker and Pillow with simulated time and in-memory AWS services. It cannot demonstrate AWS delivery, redrive or scaling.
+Open the local Vite URL. Select an image, optionally enter width and height, upload, then preview or download the output and open My Images. The mock processes images in the browser and stores mock history locally; it does not demonstrate real authentication, S3, queues or Fargate. For a production build run `npm run build`. [App operations](docs/HTTP_RECOVERY.md) describes the public settings for connected mode.
 
-### Worker behavior
+From the repository root, for local worker and API tests, use Python 3.14 and a virtual environment:
 
-- The [poller](worker/poller.py) receives one message at a time, validates [S3 records](worker/events.py) and deletes the message after all records succeed, including already completed duplicates. A matching S3 test notification needs no image work. A failed record leaves the entire message available for redelivery. SIGTERM stops new work and lets the current record finish if time permits.
-- [Job tracking](worker/jobs.py) uses a hash of the bucket and immutable key as the partition key. Conditional writes rotate a revision on each change. Claims expire after 90 seconds. A 30-second heartbeat renews both SQS visibility (120 seconds) and the claim. Three automatic claims are allowed. Queue receives can outnumber claims.
-- [Object processing](worker/objects.py) matches the event ETag on reads and uses conditional writes to content-addressed keys. A retry can reuse an existing object after a crash. This assumes exclusive worker write access. Direct academic uploads default to thumbnail only. A registered job can specify a custom width and height pair.
-- The job map stores output keys, dimensions, hashes, timestamps and attempt count. Top-level `expires_at` drives TTL. Every job writer must honor the revision condition. An external caller must still supply verified DLQ events or confirmed missing uploads to `reconcile`. No background reconciler runs while the worker count is zero.
-
-Do not deploy from this checkout. Account ownership, cost coverage and production readiness are unverified. See [project rules](AGENTS.md) for approval requirements.
-
-## Container test
-
-With a running Linux Docker engine, build and exercise the test stage locally.
-
-```powershell
-docker build --target test -t cloudpixels-engine-test .
-docker run --rm --network none --memory 768m --memory-swap 768m --cpus 1 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges cloudpixels-engine-test python -m tests.container_check
+```bash
+python3.14 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r requirements-dev.txt
+.venv/bin/python -m pytest -q -p no:cacheprovider
+.venv/bin/python -m tests.local_demo
+python3 -m unittest discover -s ci
 ```
 
-The check requires cgroup v2, verifies UID 10001 and reports peak memory and OOM events for the suite. The 768 MiB limit is a local test budget. The Python base is pinned by digest. The default image runs `python -m worker` and requires `QUEUE_URL`, `INPUT_BUCKET`, `OUTPUT_BUCKET` and `JOBS_TABLE`. For a local startup check, leave these unset. Expect exit code 1 and `Missing worker configuration` before any client is created.
+On Windows use `.venv\Scripts\python.exe`. The offline worker demo creates a synthetic image and checks duplicate handling with simulated services; it is not a live scaling test. [Delivery checks](docs/DELIVERY.md) and [infrastructure](docs/INFRASTRUCTURE.md) cover container and Terraform verification.
 
-```powershell
-docker build -t cloudpixels-worker-local .
-docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges cloudpixels-worker-local
-```
+## UC15 evidence map
 
-The transform accepts at most 10,000,000 bytes and 25,000,000 pixels. Pass a tuple of integer bounds for one optional custom output. The caller must enforce the byte limit while reading the object and handle invalid inputs separately from transient errors.
+The criteria below follow the repository's [requirements](docs/REQUIREMENTS.md); a separate rubric spreadsheet was not found in the repository. Live evidence is summarized in the status history; private raw material is not included here.
 
-## Local infrastructure checks
+| Criterion | Code and evidence | Remaining evidence |
+|---|---|---|
+| A1: S3 → SQS and DLQ | [Pipeline storage](infra/pipeline/storage.tf), [queue configuration](infra/pipeline/events.tf), [burst and DLQ test](docs/PROJECT_STATUS.md#burst-and-dlq-live-tests-13-december-2026) | The single-image test did not capture its S3 event payload; retain a shareable redacted event-to-message trace. |
+| A2: Fargate worker and thumbnails | [Worker](worker/), [Dockerfile](Dockerfile), [live scaling and image test](docs/PROJECT_STATUS.md#first-live-scaling-and-image-test-13-december-2026) | Preserve a shareable correlated task, digest, result and checksum record. |
+| A3: queue-driven scaling | [Scaling Terraform](infra/pipeline/scaling.tf), [burst test](docs/PROJECT_STATUS.md#burst-and-dlq-live-tests-13-december-2026) | Produce an annotated shareable timeline/graph; intermediate thresholds and task protection were not independently observed. |
+| A4: DynamoDB metadata | [Job store](worker/jobs.py), [API tests](tests/test_api.py), [live test](docs/PROJECT_STATUS.md#first-live-scaling-and-image-test-13-december-2026) | Retain shareable live metadata-to-object and duplicate-processing evidence. |
+| A5: Terraform | [Infrastructure stages](infra/), [runbook](docs/INFRASTRUCTURE.md), [deployment history](docs/PROJECT_STATUS.md) | Review current drift and prepare a redacted as-built plan/evidence for submission. |
+| A6: CI/CD | [Delivery workflow](.github/workflows/delivery.yml), [CI/CD guide](docs/DELIVERY.md), [rollback procedure](docs/ROLLBACK_EVIDENCE.md) | A real automatic delivery, verified processing on its digest, and a verified rollback are still pending. |
 
-Use Terraform 1.15.8. Review the [infrastructure stages and release risks](docs/INFRASTRUCTURE.md). Initialization downloads the locked provider. All test runs use a mocked AWS provider, including simulated applies. No AWS credentials are needed.
-
-```powershell
-foreach ($stage in 'access','bootstrap','registry','pipeline') {
-    terraform "-chdir=infra/$stage" init -backend=false -input=false -lockfile=readonly
-    if ($LASTEXITCODE) { throw "Initialization failed for $stage" }
-    terraform "-chdir=infra/$stage" fmt -check
-    if ($LASTEXITCODE) { throw "Formatting failed for $stage" }
-    terraform "-chdir=infra/$stage" validate
-    if ($LASTEXITCODE) { throw "Validation failed for $stage" }
-    terraform "-chdir=infra/$stage" test
-    if ($LASTEXITCODE) { throw "Tests failed for $stage" }
-}
-```
-
-This covers the storage and event configuration for A1, A4 and part of A5. Only the input bucket emits events. S3 lifecycle and DynamoDB TTL handle asynchronous cleanup. The worker sets `expires_at` in Unix seconds for 30-day metadata retention. The API must separately enforce access deadlines. The visibility timeout and heartbeat still need live measurements.
-
-## Deployment status
-
-**Offline CD demo** — Run `python ci/test_rehearsal.py` from the repository root with Python 3.12 or later. No cloud credentials are needed. The [demo guide](docs/RELEASE.md#offline-verification) explains the simulated release, rollback and failure cases.
-
-The [worker CD pipeline](docs/RELEASE.md#automatic-release-sequence) can start after all five main-branch checks pass. It stays disabled until the release controls are approved and configured. Separate reviews gate ECR publication and Terraform rollout to ECS. Rollback requires a new reviewed plan. The [release workflow](.github/workflows/release.yml) does not publish the frontend or Lambda functions.
-
-The initial operator sign-in was verified. The [state bucket role and cost review](docs/INFRASTRUCTURE.md#state-bucket-permissions-and-cost) are proposals. The role is disabled by default. State migration, live delivery, redrive and scaling remain unverified. See the [release runbook](docs/RELEASE.md) before any deployment.
+[Release operations](docs/RELEASE.md) covers approvals, rollback and cleanup; [production considerations](docs/PRODUCTION.md) remain separate from this academic demonstration.

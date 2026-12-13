@@ -9,10 +9,6 @@ HTTP API payload format 2.0; responses are JSON. Cognito JWT authorizer supplies
 
 The worker derives the identifier from SHA-256 of bucket, NUL, key. Registration uses its revision-conditional store and immutable random key. Upload grants last five minutes; metadata lasts 30 days, original 24 hours and outputs seven days from upload. Abandoned uploads display expired after their deadline; no reconciliation write is required for display. A queued or processing job whose input expires is displayed as expired. TTL and lifecycle deletion are asynchronous.
 
-## Local UI and future wiring
+## UI and deployment
 
-The proposed deployment sequence, unresolved prerequisites and smoke test are in [API deployment proposal](API_DEPLOYMENT_PLAN.md).
-
-Run `npm install` and `npm run dev` in `frontend/`; mock mode is enabled by default and processes images entirely in the browser. `npm run build` checks types and builds. For a deployed API set `VITE_API_BASE_URL` and `VITE_COGNITO_TOKEN` in a local environment; the latter is only a development convenience, not a production sign-in flow. Never commit tokens.
-
-Later Terraform work must package the API and worker job modules with dependencies for Lambda, configure HTTP API JWT authorization against the Cognito issuer and audience on every route, and pass the table and private bucket names. Scope the Lambda role to conditional job reads/writes and presigning only the intended input PUT and output GET; no worker or admin privileges. Configure input S3 CORS for the UI origin, PUT, `Content-Type` and `If-None-Match`, output CORS for preview, and API CORS for the UI origin and authorization header. Host the built UI in a private S3 bucket behind CloudFront with appropriate origin access and security policies. Review signed PUT size enforcement, quotas, authentication UX, CORS, lifecycle boundaries, costs and exact Terraform plan before deployment; none of this wiring is provisioned here.
+The React browser mock and local commands are in the [README](../README.md). The connected client uses Cognito hosted sign-in with PKCE and public build-time configuration; see [app operations](HTTP_RECOVERY.md). Never place a JWT or password in a production build. Job routes are JWT-protected and the JWT subject determines ownership. The library index and backfill are described in [My Images](MY_IMAGES.md).

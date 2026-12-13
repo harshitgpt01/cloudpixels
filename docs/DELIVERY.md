@@ -1,50 +1,28 @@
-# M8 delivery review
+# CI and delivery
 
-## Checks implemented locally
+[CloudPixels checks](../.github/workflows/checks.yml) runs for pull requests and main pushes and is reused by [delivery](../.github/workflows/delivery.yml). The source job runs CI unit tests, pinned actionlint and a redacted full-history Gitleaks scan. Separate jobs exercise the non-root worker and runtime, scan the image with Trivy, test the API and UI server and package imports, build the frontend, and validate/mock-test Terraform stages. Check the workflow for exact commands and pins. Pull requests do not run deployment jobs.
 
-[CloudPixels checks](../.github/workflows/checks.yml) targets pull requests into main and pushes to main. It grants read-only repository contents access, disables persisted checkout credentials and uses no AWS secrets, OIDC permission, deployment environment or publishing step. There is no cloud release path in this workflow.
+The latest reported setup has CD configured and enabled; this documentation pass did not inspect GitHub settings or call AWS. A successful live automatic deployment is **not yet established by the retained evidence**. The workflow additionally requires `CLOUDPIXELS_CD_ENABLED` to equal `true`, the expected repository, a main push and passing checks from the same workflow run. Main need not be protected and the demo environments do not require reviewers or per-run approval secrets. See [release operations](RELEASE.md) for activation, state, rollback and cleanup.
 
-| Job | Expected result |
-|---|---|
-| source | Validate Actions YAML with actionlint and scan full fetched Git history with redacted Gitleaks output. SHA-256 checks precede tool extraction. |
-| worker | Run pytest offline as a non-root user under the README limits. Check the final image separately for image codecs, trusted CAs, non-root execution, missing configuration and absence of packaging and test tools. Scan the saved worker image with digest-pinned Trivy. |
-| terraform | Check formatting, initialize without backends using read-only provider locks, validate and run mock tests for access, bootstrap, registry and pipeline. |
+## Automatic delivery
 
-Proposed initial policy enforced by the workflow file means any high or critical vulnerability blocks the worker check, including findings without a fix. Tool or database download failures also fail the job. Review distribution advisories and affected code before changing this policy. A passing workflow becomes a merge requirement only after the repository owner configures and verifies branch rules. Hosted CI passed on 301587a. Required-check enforcement remains open.
+[Component selection](../ci/delivery_changes.py) compares the push's before and after commits: changes under `api/` or `worker/jobs.py` select API; `frontend/` or `ui_server/` select frontend; `worker/`, the Dockerfile, worker requirements or `.dockerignore` select worker. `worker/jobs.py` therefore selects both API and worker. Changes outside these paths do not trigger a deployment. A combined API/frontend change waits for API success before publishing the UI; frontend-only changes can run when API is skipped.
 
-## Runtime verification
+Each job requests a short-lived GitHub OIDC token and assumes its own AWS role for `cloudpixels-api`, `cloudpixels-frontend`, `cloudpixels-publish`, or `cloudpixels-deploy`. Terraform trust specifies the repository's immutable-ID subject, the exact environment and STS audience; the GitHub environments must be restricted to main. No long-lived AWS keys are stored in the workflow. A hosted subject probe passed for all four; subject matching alone does not prove STS assumption or the roles' full effective permissions.
 
-The [Dockerfile](../Dockerfile) pins CPython 3.14.10 on Alpine 3.24 by digest and pins OS fixes from the same distribution. Maintain those pins alongside the base digest. If the repository retires a revision, review its replacement and rebuild. Keep the full Alpine package database for scanning. The worker copies the filesystem after removing pip and ensurepip. Test tools are installed in a separate stage. The test image inherits the worker filesystem and adds those tools.
+- **API:** builds a Python Lambda ZIP, generates an app-state Terraform plan, rejects changes beyond the allowed API code scope, and applies the same saved plan with locking.
+- **Frontend:** builds with public deployed settings, publishes and verifies referenced hashed assets before switching the versioned `index.html`, retains old assets and checks the HTTPS site and callback.
+- **Worker:** builds and smoke-tests one Linux amd64 image, scans it, publishes an immutable commit tag, verifies the ECR digest, then generates, validates and applies a locked image-only pipeline plan. It checks ECS configuration and running task digests. If rollout fails, it attempts a fresh validated rollback plan only when the previous digest has a trusted known-good record.
 
-After the README container tests, check the actual runtime in PowerShell. This uses a local image and does not contact AWS.
+Local tests and mock plan fixtures exercise failure cases; they are not a provider-generated positive release plan or an actual AWS deployment. Zero running tasks verify configuration only, not image processing. Retain hosted run links, plan-scope results, digest and a correlated canary when live verification is authorized. The rollback evidence prerequisite is described in [rollback evidence](ROLLBACK_EVIDENCE.md).
 
-```powershell
-docker build --target worker -t cloudpixels-worker-m8:local .
-Get-Content tests/runtime_check.py -Raw | docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges cloudpixels-worker-m8:local python -
+## Local container check
+
+With a Linux Docker engine and cgroup v2, run from the repository root:
+
+```bash
+docker build --target test -t cloudpixels-test .
+docker run --rm --network none --memory 768m --memory-swap 768m --cpus 1 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges cloudpixels-test python -m tests.container_check
 ```
 
-Review Trivy's detected OS, package counts and database timestamp. A missing package inventory or unknown distribution requires investigation even if the scan returns zero. Run the workflow scan on each candidate. Keep the high and critical gate in force and review lower-severity findings separately.
-
-Keep raw reports, plans, state and image archives out of Git. Record the source revision, platform, scanner version, database timestamp, image digest, tests and sanitized findings when collecting approved evidence. A Docker image ID alone does not identify the registry manifest.
-
-## Publisher role design
-
-The [optional publisher](../infra/registry/publisher.tf) is disabled when the registry's `publisher` input is null. Keep it null until the account owner approves a reviewed plan and the GitHub controls are verified. The module expects an existing GitHub OIDC provider in the approved account. It does not manage that shared provider.
-
-The proposed protected environment is `cloudpixels-publish`. Before activation, verify the actual [immutable subject format](https://docs.github.com/en/actions/reference/security/oidc) and numeric owner and repository IDs through trusted metadata. The subject includes the environment, so enforce the main-only branch restriction in GitHub. Required reviewers are off for the demo. Stop if the subject or environment protection differs. Never print a token to verify it.
-
-The role follows [AWS ECR push permissions](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-push-iam.html). Registry authentication and the read-only Free plan check use wildcard resources. Upload and manifest access target the single worker repository. Do not use this role to apply Terraform, manage IAM or deploy ECS. No job in the checks workflow can request an OIDC token.
-
-## Release and rollback controls
-
-See the [manual release runbook](RELEASE.md) for the disabled workflow and pending owner setup. The checks workflow cannot deploy even if every check passes.
-
-1. Protect main and review changes to workflows, roles and Terraform. Require the three checks on the exact release revision. Verify a failing fixture blocks promotion in an isolated PR. Never run untrusted PR code in a privileged release job.
-2. Confirm owner authorization, temporary credential source, intended AWS account and Mumbai region. Estimate and communicate gross exposure and cleanup costs; recheck scope before each operation. The local demo release changes remove the legacy credit and zero-spend gates; keep CD disabled until reviewed and authorized.
-3. Verify [protected environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) enforce main-only access with Required reviewers off. Restrict [AWS OIDC trust](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) to the exact repository and environment subject and STS audience. Use separate minimal publisher, planning and deployment permissions. No trust wildcard for forks or branches.
-4. After approval for the exact publication, scan and push the same immutable worker image to the dedicated ECR repository. Resolve and record the registry digest. Verify it belongs to the approved repository and commit.
-5. Generate a private saved Terraform plan with locked state and the approved digest. Bind approval to the account, region, revision, image, cost review and plan checksum. Present the redacted changes to the owner. Reject stale plans, changed inputs, unexpected deletion and unapproved IAM changes. Recheck identity and apply only the reviewed plan after explicit approval.
-6. Record the ECS revision, deployment status and actual running digest. A zero-task service needs an approved canary to demonstrate processing. Correlate a synthetic upload, acknowledgement, decoded result, metadata and eventual drain. Retain a UTC timeline.
-7. To roll back, select a previously verified digest and repeat review and approval for a new plan. Preserve scaling ownership and active work. Verify the same canary and record the outcome. Cleanup needs a separate inventory, cost review and explicit approval.
-
-A6 remains open until there is a real approved release, verified blocked promotion and rollback evidence.
+This tests the worker locally with simulated services. The runtime smoke and Trivy commands are in the [checks workflow](../.github/workflows/checks.yml). Keep scan reports, state and image archives private.

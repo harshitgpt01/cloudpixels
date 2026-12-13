@@ -1,15 +1,17 @@
 # My Images deployment and backfill review
 
-This work is local and has not changed AWS. API-created job documents already store the Cognito subject in `job.owner` and allocation time in `job.created`; academic direct-upload records may be ownerless. A sparse DynamoDB `owner-created` GSI uses top-level `library_owner` and `library_sort` (`20-digit created timestamp#job ID`). New registrations add both in the same conditional update that creates the job. Existing worker writes update the nested job and revision but leave the index attributes untouched. Index projection is ALL; reads are eventually consistent. No ownerless or untrustworthy records are assigned an owner.
+The recorded deployment applied the index and API changes, ran the owner-only conditional backfill, and published the UI. A complete authenticated browser smoke test and second-account isolation remain unverified in the retained status. API-created job documents already store the Cognito subject in `job.owner` and allocation time in `job.created`; academic direct-upload records may be ownerless. A sparse DynamoDB `owner-created` GSI uses top-level `library_owner` and `library_sort` (`20-digit created timestamp#job ID`). New registrations add both in the same conditional update that creates the job. Existing worker writes update the nested job and revision but leave the index attributes untouched. Index projection is ALL; reads are eventually consistent. No ownerless or untrustworthy records are assigned an owner.
 
-## Plans for review
+## Historical plans and operational reference
+
+The following plan details describe the original deployment; saved plans are historical and must not be reused. Generate and review fresh plans for future changes.
 
 - `.local/library-review/pipeline/index.tfplan`: **0 add, 1 change, 0 delete** (37 unchanged). Updates only the existing jobs table's attribute definitions and adds the GSI. SHA-256 `e9ec39b92901e9cfe1de93486842c785c45f9dfa06c92290cb1b2fb934dc3607`. No notification, worker, ECS or scaling changes are planned.
 - `.local/library-review/app/api.tfplan`: **1 add, 2 change, 0 delete** (28 unchanged). Adds JWT-protected `GET /jobs`, grants API Lambda Query only on the new index, and updates the API Lambda package for library registration, paging and attachment grants. SHA-256 `8e6127425cca5b5fec61f23981484cd5e966012306e5f1408b9f32f736ce55b9`.
 
 These are private friend-account plans made without state locking. Review exact changes, drift, identity, state version, code/package hash and costs, then obtain account-owner authorization and explicit approvals. Recheck state and use locking before applying; regenerate and review plans if anything changes. The GSI adds write and storage costs, Query adds read costs, and a backfill scans and updates records; estimate these against actual volume and include cleanup. Published frontend and worker are not changed by either plan. Never combine unrelated changes to the live pipeline.
 
-## Safe order after approval
+## Safe order for a future deployment or backfill
 
 1. Apply the approved pipeline index plan. Wait for DynamoDB to report `owner-created` ACTIVE before using it. Existing non-indexed jobs do not appear automatically because their owner is inside the job map.
 2. Apply a freshly rechecked approved API plan. This deploys the new writer before scanning so new registrations receive index keys. Allow old API invocations to drain; the worker can continue. Existing worker changes never erase top-level index keys.
@@ -20,4 +22,4 @@ These are private friend-account plans made without state locking. Review exact 
 
 ## Current limitations
 
-All current tests use local simulated AWS clients or the browser mock; no live backfill, index, user-isolation or end-to-end authenticated flow has been run. The browser mock persists sample data in localStorage to exercise refresh; it is not a model of Cognito isolation and is not production storage. Newest-first order uses creation time and the job ID as a deterministic tie-breaker. Some very recent jobs can appear late because the GSI is eventually consistent. S3 links remain valid only until their grant expires; preview errors prompt the user to request a fresh link.
+Local tests use simulated AWS clients or the browser mock. The index and owner-only backfill were applied, while live authenticated user-isolation and complete browser flow evidence remain outstanding. The browser mock persists sample data in localStorage to exercise refresh; it is not a model of Cognito isolation and is not production storage. Newest-first order uses creation time and the job ID as a deterministic tie-breaker. Some very recent jobs can appear late because the GSI is eventually consistent. S3 links remain valid only until their grant expires; preview errors prompt the user to request a fresh link.

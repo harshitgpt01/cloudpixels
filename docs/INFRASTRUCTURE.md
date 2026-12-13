@@ -1,6 +1,6 @@
 # CloudPixels infrastructure review
 
-No deployment is authorized. Bootstrap, registry and pipeline include opt-in Mumbai backend templates with account restrictions and state locking. See the [release runbook](RELEASE.md) for temporary credentials, optional identity provider setup and the separate deployment role. Keep machine-specific configuration, state and plans outside Git. Do not use the default profile for this project.
+The recorded deployment uses Mumbai (`ap-south-1`) and separate state for bootstrap, registry, pipeline and app. The backend templates support account restrictions and locking. See [current status](PROJECT_STATUS.md) for what has been deployed and [release operations](RELEASE.md) for credentials, approvals and cleanup. Keep machine-specific configuration, state and plans outside Git. Do not use the default profile for this project.
 
 ## Operator access
 
@@ -25,20 +25,20 @@ Before activation, confirm a new, unused bucket name. Review the role plan and b
 
 This estimate assumes no chargeable transfer, additional services or excess requests. It is not a spending cap. Versions accrue storage until removed. Review actual inventory, usage and cleanup exposure and communicate the estimated costs before requesting operation-specific approval.
 
-## Proposed sequence for review
+## Stage ownership and future change review
 
 1. **State storage** — Review [bootstrap](../infra/bootstrap) independently. Its initial state would need encrypted, access-controlled local storage until the private versioned bucket is verified. Then migrate under separate approval to an encrypted S3 backend with native locking (`use_lockfile = true`). Use distinct keys for bootstrap, registry and pipeline. Verify state lineage and a clean follow-up plan after migration. Limit lock deletion to the corresponding lock object. Retain recovery copies securely. Version storage, requests, recovery and eventual deletion need cost review. The bucket has a destruction guard.
 2. **Registry** — [Registry](../infra/registry) owns a private repository with immutable tags. Use the same unique environment name for all stages. A future approved publisher must build the Docker runtime stage with a real poller, scan it, publish a unique tag and record its repository digest. Preserve the previous known-good digest for rollback. Neither task role can publish.
 3. **Foundation** — [Pipeline](../infra/pipeline) creates the image buckets, notification, queues, jobs table, network, roles and cluster. A null release skips image lookup, logging, task definition and service. Do not upload fixtures before the consumer and test budget are approved.
 4. **Worker release** — Explicitly select an existing repository digest and approved log retention. The configuration looks up the digest in ECR and initializes a Fargate service at zero. Terraform owns revisions. M5 scaling must own subsequent desired counts. Once released, **omitting the release would propose deletion** of the service and logs. Reject such plans outside separately reviewed cleanup. Roll back by reviewing a release with the previous digest. A zero-task service cannot demonstrate health without an approved canary.
 
-Each stage needs current identity, owner authorization and review of the exact plan, estimated costs, risks and cleanup. Stop on any changed plan. Manual CD is disabled by default. There is no automatic teardown.
+Each stage needs current identity, owner authorization and review of the exact plan, estimated costs, risks and cleanup. Stop on any changed plan. The latest reported setup has automatic CD enabled; its first live verification remains pending. See [delivery](DELIVERY.md). There is no automatic teardown.
 
 ## Review points
 
 - The two public subnets share an internet gateway route. Only the task requests a public IPv4 address. The security group permits outbound TCP 443 to any IPv4 destination and no inbound rules. This restricts ports but does not restrict destinations to AWS. Review IPv4 costs and egress before deployment. See [Fargate networking](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html).
 - The execution role pulls the worker image and creates log streams. The runtime role consumes the work queue, reads inputs, writes outputs and gets or updates job records. Both trust ECS tasks with account and region conditions. Verify actual denials separately, including DLQ access, output deletion and unrelated resources. See [ECS task roles](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html).
-- Proposed task sizing is 0.5 vCPU and 1 GiB. The local image tests exclude the queue client and heartbeat. Measure with the complete worker. The seven-day log setting in tests is synthetic. Production retention is undecided.
+- Proposed task sizing is 0.5 vCPU and 1 GiB. The local image tests exclude the queue client and heartbeat. Measure with the complete worker. The recorded deployed worker uses seven-day log retention; production retention is undecided.
 
 ## M5 scaling and verification
 
@@ -61,7 +61,7 @@ The runtime requires the [ECS agent protection endpoint](https://docs.aws.amazon
 
 ### Local checks and evidence limits
 
-Run the README Terraform checks. The pipeline mock tests inspect the configured target, steps at 0, 1, 5, 6, 15, 16, 30, 31 and 999 messages, idle expression, action wiring and DLQ selection. They do not execute CloudWatch evaluation. The Python tests exercise protection with a simulated agent.
+For reproducible Terraform formatting, backend-disabled initialization, validation and mock tests across all stages, including app ZIP fixtures, follow the [Terraform CI job](../.github/workflows/checks.yml). The pipeline mock tests inspect the configured target, steps at 0, 1, 5, 6, 15, 16, 30, 31 and 999 messages, idle expression, action wiring and DLQ selection. They do not execute CloudWatch evaluation. The Python tests exercise protection with a simulated agent.
 
 After local setup, run `.\.venv\Scripts\python.exe -m tests.local_baseline` in PowerShell. The script times 20 serial calls after one warm-up with a repeated 1920 × 1080 synthetic PNG and distinct keys. Its wall-clock samples include local transforms and mock adapters. They exclude real queue waits, network, ECS protection and task startup. Do not use these samples as Fargate capacity or A3 results.
 
