@@ -1,6 +1,8 @@
 # CloudPixels
 
-CloudPixels is a UC15 event-driven image processing demo. A user signs up with email, signs in, selects a JPEG, PNG or WebP image, optionally supplies resize bounds, and uploads it. The worker creates an aspect-preserving thumbnail fitting within **300 × 300**, plus an optional custom-sized variant. The page shows upload and processing status, previews and downloads, and a My Images library for the signed-in user's jobs.
+CloudPixels is an image-processing application. Upload a JPEG, PNG or WebP image and it produces an aspect-preserving thumbnail that fits within **300 × 300 pixels**. You can also request a custom resize, preview and download either result, and revisit your jobs in **My Images**.
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -20,11 +22,23 @@ flowchart LR
   B -->|signed preview / download| O
 ```
 
-The deployed frontend is served through API Gateway and the frontend Lambda from private S3, not a CloudFront distribution. The worker is a container, published through ECR; CloudWatch and ECS Service Auto Scaling respond to queue depth. See [infrastructure](docs/INFRASTRUCTURE.md), the [API contract](docs/API.md), and [current status and evidence](docs/PROJECT_STATUS.md).
+The React frontend is served over HTTPS by API Gateway and a small frontend Lambda, which reads the build from a private S3 bucket. Users sign in through Cognito's hosted pages; the browser client uses the authorization-code flow with PKCE.
 
-## Run locally
+For an upload, the browser sends file metadata and optional resize bounds to the JWT-protected API Lambda. The API records an owner-scoped job in DynamoDB and returns a short-lived signed URL for its unique input key. The browser uploads directly to private input S3. An S3 event enters SQS, and a containerized worker on ECS Fargate polls the queue, processes the image and writes the outputs to private S3. The worker updates the job in DynamoDB as it progresses. The frontend polls for status and requests fresh signed output links for preview or download. My Images queries the signed-in user's jobs; output links expire under the retention rules described in the [API contract](docs/API.md).
 
-To try the complete browser interaction **in mock mode**, without Cognito or AWS, make sure `VITE_API_BASE_URL` is unset and run:
+## Design decisions
+
+- **SQS between upload and processing:** the upload can finish independently of image processing, and the queue buffers work for the worker to consume. The tradeoff is asynchronous status and retry handling: standard queues can redeliver messages, so the worker uses conditional job claims and a dead-letter queue for failures.
+- **Containerized Fargate worker:** image decoding and resizing run in a packaged worker on ECS without managing servers, while the container and Dockerfile make the worker independently runnable. This adds image, task, networking and scaling configuration to operate.
+- **Scale to zero:** queue-driven scaling can stop idle worker tasks to reduce compute use. A new upload then waits for alarms and task startup before processing; Fargate, public IPv4 and other services can still incur costs.
+- **Private buckets and signed URLs:** the browser can upload and retrieve objects without making the image buckets public or routing image bytes through the API Lambda. Signed URLs are temporary bearer grants and must be protected. The API checks the declared upload size, but the worker checks actual bytes only after upload, so an oversized upload can still incur charges.
+- **DynamoDB job tracking:** conditional updates coordinate worker claims and store status, output metadata and the owner used by My Images. This requires lease and retry logic, and the owner/time index used for history is eventually consistent, so a recent job may not appear immediately.
+
+See the [infrastructure runbook](docs/INFRASTRUCTURE.md) for scaling, networking and operational tradeoffs.
+
+## Local quickstart
+
+Run the browser flow in **mock mode** with Node.js and npm. Leave `VITE_API_BASE_URL` unset:
 
 ```bash
 cd frontend
@@ -32,31 +46,10 @@ npm ci
 npm run dev
 ```
 
-Open the local Vite URL. Select an image, optionally enter width and height, upload, then preview or download the output and open My Images. The mock processes images in the browser and stores mock history locally; it does not demonstrate real authentication, S3, queues or Fargate. For a production build run `npm run build`. [App operations](docs/HTTP_RECOVERY.md) describes the public settings for connected mode.
+Open the Vite URL, select an image, optionally enter dimensions, and try upload, preview, download and My Images. The mock processes the image in the browser and stores mock history locally; it does not test Cognito, AWS, SQS or Fargate. Use `npm run build` to type-check and build the frontend. For connected configuration and a browser smoke test, see [app operations](docs/HTTP_RECOVERY.md).
 
-From the repository root, for local worker and API tests, use Python 3.14 and a virtual environment:
+## CI and delivery
 
-```bash
-python3.14 -m venv .venv
-.venv/bin/python -m pip install --only-binary=:all: -r requirements-dev.txt
-.venv/bin/python -m pytest -q -p no:cacheprovider
-.venv/bin/python -m tests.local_demo
-python3 -m unittest discover -s ci
-```
+GitHub Actions runs checks for pull requests and main pushes. The delivery workflow runs the same checks for a main push, then selects the changed API, frontend and worker components for deployment using scoped AWS OIDC roles. CD is reported as configured and enabled; a complete live automatic deployment is still pending verification. See [CI and delivery](docs/DELIVERY.md) and the [release runbook](docs/RELEASE.md) for plan checks and rollback.
 
-On Windows use `.venv\Scripts\python.exe`. The offline worker demo creates a synthetic image and checks duplicate handling with simulated services; it is not a live scaling test. [Delivery checks](docs/DELIVERY.md) and [infrastructure](docs/INFRASTRUCTURE.md) cover container and Terraform verification.
-
-## UC15 evidence map
-
-The criteria below follow the repository's [requirements](docs/REQUIREMENTS.md); a separate rubric spreadsheet was not found in the repository. Live evidence is summarized in the status history; private raw material is not included here.
-
-| Criterion | Code and evidence | Remaining evidence |
-|---|---|---|
-| A1: S3 → SQS and DLQ | [Pipeline storage](infra/pipeline/storage.tf), [queue configuration](infra/pipeline/events.tf), [burst and DLQ test](docs/PROJECT_STATUS.md#burst-and-dlq-live-tests-13-december-2026) | The single-image test did not capture its S3 event payload; retain a shareable redacted event-to-message trace. |
-| A2: Fargate worker and thumbnails | [Worker](worker/), [Dockerfile](Dockerfile), [live scaling and image test](docs/PROJECT_STATUS.md#first-live-scaling-and-image-test-13-december-2026) | Preserve a shareable correlated task, digest, result and checksum record. |
-| A3: queue-driven scaling | [Scaling Terraform](infra/pipeline/scaling.tf), [burst test](docs/PROJECT_STATUS.md#burst-and-dlq-live-tests-13-december-2026) | Produce an annotated shareable timeline/graph; intermediate thresholds and task protection were not independently observed. |
-| A4: DynamoDB metadata | [Job store](worker/jobs.py), [API tests](tests/test_api.py), [live test](docs/PROJECT_STATUS.md#first-live-scaling-and-image-test-13-december-2026) | Retain shareable live metadata-to-object and duplicate-processing evidence. |
-| A5: Terraform | [Infrastructure stages](infra/), [runbook](docs/INFRASTRUCTURE.md), [deployment history](docs/PROJECT_STATUS.md) | Review current drift and prepare a redacted as-built plan/evidence for submission. |
-| A6: CI/CD | [Delivery workflow](.github/workflows/delivery.yml), [CI/CD guide](docs/DELIVERY.md), [rollback procedure](docs/ROLLBACK_EVIDENCE.md) | A real automatic delivery, verified processing on its digest, and a verified rollback are still pending. |
-
-[Release operations](docs/RELEASE.md) covers approvals, rollback and cleanup; [production considerations](docs/PRODUCTION.md) remain separate from this academic demonstration.
+[ESE submission evidence](docs/PROJECT_STATUS.md#uc15-evidence-map)

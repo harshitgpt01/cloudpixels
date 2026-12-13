@@ -1,11 +1,30 @@
 # CloudPixels | Session handoff
 
+## Repository walkthrough, 14 December 2026
+
+- Inspected the requirements, current status, README, infrastructure guide and repository file layout to explain each folder and the image-processing flow. This was documentation and read-only inspection; no tests, AWS calls or deployment changes were made.
+- Decisions: no scope or architecture changes. Blockers: none for the walkthrough. The previously recorded evidence and verification gaps remain open; continue with the next actions in the current status below.
+
 ## Current status for submission
 
+- README rewritten as the technical introduction; the complete A1–A6 evidence map now follows this summary. Documentation-only session: no AWS calls, live tests or deployment changes.
 - **Deployed, from recorded evidence:** the S3 → SQS/DLQ → Fargate worker, DynamoDB jobs, API Gateway/Lambda, Cognito public signup with email confirmation, private S3 UI served by frontend Lambda, image-bucket CORS and My Images index/API were deployed. The backfill indexed eligible owned records and left ownerless records out. HTTPS frontend routes/assets and unauthenticated job-route rejection were verified. Authenticated browser signup, custom resize, repeat sign-in and second-user isolation have not been established by the retained live evidence.
 - **Live worker evidence:** the recorded 13 December burst processed 36 images, observed backlog and scale-out to four workers, drained to zero, and verified a corrupt input in the DLQ. Intermediate scaling thresholds and task protection were not independently observed. A later single synthetic canary correlated a successful job log to its ECS task and image digest and checked thumbnail dimensions and checksum. Sanitized shareable evidence and a graph still need preparation.
 - **Delivery:** the latest reported setup has CD configured and enabled. This documentation session did not query GitHub or AWS. The repository implements main-push CI and component-selected delivery; the retained evidence does not establish a complete live automatic release or rollback. A durable, protected known-good rollback record remains pending unless later evidence proves otherwise. See [delivery](DELIVERY.md), [release operations](RELEASE.md) and [rollback evidence](ROLLBACK_EVIDENCE.md).
 - **Next:** obtain or prepare redacted, shareable A1–A6 evidence, verify the authenticated browser flow and first automatic release within the approved scope, and review the rollback record and protections. No cloud calls or live tests were performed in this documentation session. The six criteria below follow [requirements](REQUIREMENTS.md); no separate rubric spreadsheet was found in the repository.
+
+## UC15 evidence map
+
+The criteria below follow the repository's [requirements](REQUIREMENTS.md); a separate rubric spreadsheet was not found in the repository. Live evidence is summarized in the status history; private raw material is not included here.
+
+| Criterion | Code and evidence | Remaining evidence |
+|---|---|---|
+| A1: S3 → SQS and DLQ | [Pipeline storage](../infra/pipeline/storage.tf), [queue configuration](../infra/pipeline/events.tf), [burst and DLQ test](PROJECT_STATUS.md#burst-and-dlq-live-tests-13-december-2026) | The single-image test did not capture its S3 event payload; retain a shareable redacted event-to-message trace. |
+| A2: Fargate worker and thumbnails | [Worker](../worker/), [Dockerfile](../Dockerfile), [live scaling and image test](PROJECT_STATUS.md#first-live-scaling-and-image-test-13-december-2026) | Preserve a shareable correlated task, digest, result and checksum record. |
+| A3: queue-driven scaling | [Scaling Terraform](../infra/pipeline/scaling.tf), [burst test](PROJECT_STATUS.md#burst-and-dlq-live-tests-13-december-2026) | Produce an annotated shareable timeline/graph; intermediate thresholds and task protection were not independently observed. |
+| A4: DynamoDB metadata | [Job store](../worker/jobs.py), [API tests](../tests/test_api.py), [live test](PROJECT_STATUS.md#first-live-scaling-and-image-test-13-december-2026) | Retain shareable live metadata-to-object and duplicate-processing evidence. |
+| A5: Terraform | [Infrastructure stages](../infra/), [runbook](INFRASTRUCTURE.md), [deployment history](PROJECT_STATUS.md) | Review current drift and prepare a redacted as-built plan/evidence for submission. |
+| A6: CI/CD | [Delivery workflow](../.github/workflows/delivery.yml), [CI/CD guide](DELIVERY.md), [rollback procedure](ROLLBACK_EVIDENCE.md) | A real automatic delivery, verified processing on its digest, and a verified rollback are still pending. |
 
 ## Dated history
 
