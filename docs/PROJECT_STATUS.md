@@ -1,5 +1,15 @@
 # CloudPixels | Session handoff
 
+## CI fix prepared, 13 December 2026
+
+- Scoped offline non-root worker container tests to the three worker modules; added a separate Python 3.12 app job covering API, UI server and backfill tests and both Lambda ZIP imports. Added frontend `npm ci`/build and app Terraform validation/mocks with clean-runner ZIP fixtures. Production worker image and disabled CD remain unchanged.
+- Local verification: 70 worker container tests passed under 768 MiB with no OOM, 22 app tests passed, nine release gate unit tests passed, both Python 3.12 ZIP imports passed, frontend `npm ci` and build passed, runtime image smoke passed, and app Terraform validation/mock passed with freshly generated fixture ZIPs in a clean isolated directory. Recursive Terraform formatting passed. Workflow lint and Trivy were retained but not rerun locally. No push or hosted run for this fix; explicit push approval remains required. Next review the diff, run hosted CI at the exact approved commit, then separately address CD activation and evidence.
+
+## CI/CD status check, 13 December 2026
+
+- Read-only GitHub inspection found [checks run 49132478307](https://github.com/harshitgpt01/cloudpixels/actions/runs/49132478307) on main at `628f9b2` failed: source and Terraform jobs passed, while the worker test container failed collection because `api`, `scripts` and `ui_server` are not present in the test image. The workflow currently does not build/test the frontend or validate the app Terraform stage.
+- The manual worker release workflow remains disabled: the repository has no `CLOUDPIXELS_CD_ENABLED` variable. It has only offline/mock delivery evidence; no genuine automated worker deployment has been demonstrated. The UI/API and My Images changes were deployed manually. Next fix CI coverage and container test inputs, verify a hosted pass, and separately review/authorize deployment controls and real CD evidence. No workflow, GitHub or AWS settings were changed in this status check.
+
 ## My Images deployment, 13 December 2026
 
 - User authorized the reviewed My Images index and API plans, owner-only conditional backfill, frontend publication and one browser smoke test. Rechecked friend-account identity, plan hashes, state timestamps and exact scopes. Applied the index plan with locking and waited for `owner-created` to become ACTIVE; the table remained active. Rechecked the app plan and applied it with locking. No worker, notification, scaling or unrelated infrastructure changes.

@@ -65,6 +65,37 @@ jobs:
             aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             image --input /tmp/worker.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress
 
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test app and build Lambda packages on Python 3.12
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/app-venv"
+          "$RUNNER_TEMP/app-venv/bin/pip" install --only-binary=:all: -r requirements-dev.txt
+          "$RUNNER_TEMP/app-venv/bin/python" -m pytest -q -p no:cacheprovider tests/test_api.py tests/test_ui_server.py tests/test_library_backfill.py
+          mkdir -p "$RUNNER_TEMP/packages"
+          PYTHON="$RUNNER_TEMP/app-venv/bin/python" api/package.sh "$RUNNER_TEMP/packages/api.zip"
+          "$RUNNER_TEMP/app-venv/bin/python" ui_server/package.py "$RUNNER_TEMP/packages/ui.zip"
+          "$RUNNER_TEMP/app-venv/bin/python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from api.handler import handler' "$RUNNER_TEMP/packages/api.zip"
+          "$RUNNER_TEMP/app-venv/bin/python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from ui_server.handler import handler' "$RUNNER_TEMP/packages/ui.zip"
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
   terraform:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -83,7 +114,9 @@ jobs:
         shell: bash
         run: |
           terraform fmt -check -recursive infra
-          for stage in access bootstrap registry pipeline; do
+          mkdir -p .local/app
+          python3 -c 'import zipfile; [zipfile.ZipFile(".local/app/"+name, "w").close() for name in ("lambda.zip", "ui-lambda.zip")]'
+          for stage in access bootstrap registry pipeline app; do
             terraform -chdir="infra/$stage" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="infra/$stage" validate
             terraform -chdir="infra/$stage" test
