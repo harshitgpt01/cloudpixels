@@ -112,8 +112,8 @@ resource "aws_cloudwatch_metric_alarm" "idle" {
 
   metric_query {
     id = "busy"
-    # Arithmetic alone would treat a missing operand as zero.
-    expression  = "FILL(visible, 1) + FILL(inflight, 1)"
+    # Missing visible data blocks idle; missing in-flight data is treated as zero.
+    expression  = "FILL(visible, 1) + FILL(inflight, 0)"
     return_data = true
   }
   dynamic "metric_query" {

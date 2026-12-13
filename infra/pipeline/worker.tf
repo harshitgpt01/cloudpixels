@@ -59,7 +59,11 @@ resource "aws_ecs_task_definition" "worker" {
     image                  = "${data.aws_ecr_repository.worker[0].repository_url}@${data.aws_ecr_image.worker[0].image_digest}"
     user                   = "10001:10001"
     readonlyRootFilesystem = true
-    linuxParameters        = { capabilities = { drop = ["ALL"] } }
+    linuxParameters        = { capabilities = { add = [], drop = ["ALL"] } }
+    mountPoints            = []
+    portMappings           = []
+    systemControls         = []
+    volumesFrom            = []
     environment = [
       { name = "QUEUE_URL", value = aws_sqs_queue.work.url },
       { name = "INPUT_BUCKET", value = aws_s3_bucket.images["inputs"].bucket },

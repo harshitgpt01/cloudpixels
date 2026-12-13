@@ -23,7 +23,7 @@ Before activation, confirm a new, unused bucket name. Review the role plan and b
 | 1,000 Tier 2 requests | 0.0000004 per request | 0.0004 |
 | Total before credits and taxes | | 0.0039 |
 
-This estimate assumes no chargeable transfer, additional services or excess requests. It is not a spending cap. Versions accrue storage until removed. Verify the actual inventory, usage, credit eligibility, remaining coverage, expiry and cleanup exposure before approval. Keep the application and remote backend disabled while personal charges remain possible.
+This estimate assumes no chargeable transfer, additional services or excess requests. It is not a spending cap. Versions accrue storage until removed. Review actual inventory, usage and cleanup exposure and communicate the estimated costs before requesting operation-specific approval.
 
 ## Proposed sequence for review
 
@@ -32,7 +32,7 @@ This estimate assumes no chargeable transfer, additional services or excess requ
 3. **Foundation** — [Pipeline](../infra/pipeline) creates the image buckets, notification, queues, jobs table, network, roles and cluster. A null release skips image lookup, logging, task definition and service. Do not upload fixtures before the consumer and test budget are approved.
 4. **Worker release** — Explicitly select an existing repository digest and approved log retention. The configuration looks up the digest in ECR and initializes a Fargate service at zero. Terraform owns revisions. M5 scaling must own subsequent desired counts. Once released, **omitting the release would propose deletion** of the service and logs. Reject such plans outside separately reviewed cleanup. Roll back by reviewing a release with the previous digest. A zero-task service cannot demonstrate health without an approved canary.
 
-Each stage needs current identity, owner authorization, verified zero personal exposure and review of the exact plan, costs, risks and cleanup. Stop on any changed plan. Manual CD is disabled by default. There is no automatic teardown.
+Each stage needs current identity, owner authorization and review of the exact plan, estimated costs, risks and cleanup. Stop on any changed plan. Manual CD is disabled by default. There is no automatic teardown.
 
 ## Review points
 
@@ -50,12 +50,12 @@ Each stage needs current identity, owner authorization, verified zero personal e
 | 6–15 visible | Request 2 tasks |
 | 16–30 visible | Request 3 tasks |
 | 31 or more visible | Request 4 tasks |
-| Both visible and in-flight maxima zero for three consecutive one-minute periods | Request 0 tasks |
-| Visible zero with work in flight or an absent reading | No idle action |
+| Visible maximum zero and in-flight maximum zero or missing for three consecutive one-minute periods | Request 0 tasks |
+| Missing visible data or positive in-flight count | No idle action |
 
 The backlog alarm uses the one-minute maximum and a threshold of one. [Step scaling](https://docs.aws.amazon.com/autoscaling/application/userguide/step-scaling-policy-overview.html) uses offsets from that threshold, so the lower bounds are 0, 5, 15 and 30. The positive steps use exact capacity. A lower positive target can be below current demand for running tasks. Track requested and running capacity separately. The proposed cooldowns are 60 seconds for backlog and 180 seconds for idle.
 
-The idle expression fills either missing series with one before addition. This intentionally favors waiting over premature shutdown. [Delayed CloudWatch data](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/using-metric-math.html) could prevent the idle alarm from firing and prolong billable runtime. Verify the timestamps and do not leave a test unattended. The separate DLQ alarm observes visible failures. It has no notification recipient or scaling action.
+The idle expression fills missing visible data with one and missing in-flight data with zero. A missing in-flight sample can therefore permit scale-in when no waiting messages are observed, even if work is in flight. Task protection protects active jobs when it is effective. Verify [CloudWatch data](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/using-metric-math.html) timestamps and task protection during a live test. The separate DLQ alarm observes visible failures. It has no notification recipient or scaling action.
 
 The runtime requires the [ECS agent protection endpoint](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-scale-in-protection-endpoint.html) supplied via `ECS_AGENT_URI`. The worker requests five minutes of protection before claiming work, checks for renewal during heartbeats and between records, refreshes after two minutes and clears protection after processing and acknowledgement. A rejected request defers processing and consumes a queue receive. A failed clear can delay shutdown until expiry. Verify agent support and the cluster-scoped task role before any live demonstration.
 

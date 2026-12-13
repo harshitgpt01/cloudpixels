@@ -2,6 +2,8 @@
 
 UC15 asynchronous thumbnail service. See [approved design and rubric](docs/REQUIREMENTS.md), [current evidence](docs/PROJECT_STATUS.md) and [release checks](docs/PRODUCTION.md).
 
+The local API contract, browser mock, setup commands and future deployment wiring are described in [API documentation](docs/API.md). The API and UI have not been deployed.
+
 ## Local checks
 
 Use CPython 3.14.10. In PowerShell from a clean checkout, use the full path to python.exe if the Windows app alias takes precedence.

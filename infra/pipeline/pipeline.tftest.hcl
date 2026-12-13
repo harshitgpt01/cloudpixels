@@ -81,6 +81,9 @@ run "pipeline" {
     condition = (
       one(one(aws_s3_bucket_lifecycle_configuration.images["inputs"].rule).expiration).days == 1 &&
       one(one(aws_s3_bucket_lifecycle_configuration.images["outputs"].rule).expiration).days == 7 &&
+      one(aws_dynamodb_table.jobs.global_secondary_index).name == "owner-created" &&
+      one(aws_dynamodb_table.jobs.global_secondary_index).hash_key == "library_owner" &&
+      one(aws_dynamodb_table.jobs.global_secondary_index).range_key == "library_sort" &&
       one(aws_dynamodb_table.jobs.ttl).enabled &&
       one(aws_dynamodb_table.jobs.ttl).attribute_name == "expires_at"
     )
@@ -95,6 +98,41 @@ run "reject_wrong_region" {
     values = { region = "us-east-1" }
   }
   expect_failures = [aws_s3_bucket.images]
+}
+
+run "browser_cors" {
+  command = plan
+  variables {
+    browser_origin = "https://d123example.cloudfront.net"
+  }
+  assert {
+    condition = (
+      length(aws_s3_bucket_cors_configuration.browser) == 2 &&
+      toset(one(aws_s3_bucket_cors_configuration.browser["inputs"].cors_rule).allowed_origins) == toset([var.browser_origin]) &&
+      toset(one(aws_s3_bucket_cors_configuration.browser["inputs"].cors_rule).allowed_methods) == toset(["PUT"]) &&
+      toset(one(aws_s3_bucket_cors_configuration.browser["outputs"].cors_rule).allowed_methods) == toset(["GET", "HEAD"])
+    )
+    error_message = "Browser CORS must use the exact CloudFront origin and only the required methods."
+  }
+}
+
+run "reject_broad_browser_origin" {
+  command = plan
+  variables {
+    browser_origin = "https://*.cloudfront.net"
+  }
+  expect_failures = [var.browser_origin]
+}
+
+run "api_gateway_browser_origin" {
+  command = plan
+  variables {
+    browser_origin = "https://abc123.execute-api.ap-south-1.amazonaws.com"
+  }
+  assert {
+    condition     = toset(one(aws_s3_bucket_cors_configuration.browser["inputs"].cors_rule).allowed_origins) == toset([var.browser_origin])
+    error_message = "Permit only the exact Mumbai API Gateway origin."
+  }
 }
 
 run "reject_tag" {
@@ -201,7 +239,7 @@ run "approved_scaling_fixture" {
       one(aws_cloudwatch_metric_alarm.idle[0].alarm_actions) == aws_appautoscaling_policy.idle[0].arn &&
       one(aws_appautoscaling_policy.idle[0].step_scaling_policy_configuration).adjustment_type == "ExactCapacity" &&
       one(one(aws_appautoscaling_policy.idle[0].step_scaling_policy_configuration).step_adjustment).scaling_adjustment == 0 &&
-      one([for q in aws_cloudwatch_metric_alarm.idle[0].metric_query : q.expression if q.return_data]) == "FILL(visible, 1) + FILL(inflight, 1)" &&
+      one([for q in aws_cloudwatch_metric_alarm.idle[0].metric_query : q.expression if q.return_data]) == "FILL(visible, 1) + FILL(inflight, 0)" &&
       { for q in aws_cloudwatch_metric_alarm.idle[0].metric_query : q.id => one(q.metric).metric_name if !q.return_data } == {
         visible = "ApproximateNumberOfMessagesVisible", inflight = "ApproximateNumberOfMessagesNotVisible"
       } &&
@@ -209,6 +247,6 @@ run "approved_scaling_fixture" {
         one(q.metric).stat == "Maximum" && one(q.metric).period == 60 &&
       one(q.metric).dimensions["QueueName"] == aws_sqs_queue.work.name if !q.return_data])
     )
-    error_message = "Require three complete empty minutes for both queue metrics before zero."
+    error_message = "Require three idle minutes with visible data and no observed in-flight work."
   }
 }

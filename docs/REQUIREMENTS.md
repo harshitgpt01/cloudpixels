@@ -9,7 +9,7 @@ Users upload photos and receive thumbnails asynchronously. Queue depth controls 
 
 | Decision | Rationale | Acceptance check |
 |---|---|---|
-| Invite-only private accounts | Limit usage and isolate personal images. Cognito remains subject to cost and architecture review. | M6 verifies public registration is disabled and a second user cannot access the first user's jobs or files. |
+| Public self-service accounts with email confirmation | User changed the original invite-only decision on 13 December 2026. Cognito's hosted pages handle email signup and sign-in. | M6 verifies email confirmation and that a second user cannot access the first user's jobs or files. |
 | Automatic thumbnail plus one optional custom resize per image | Provide useful customization while keeping conversion and quality controls out of the first release. | M2 and M7 verify thumbnail alone by default and both outputs when resizing is requested. |
 | Scale to zero when idle | Reduce idle compute charges while accepting startup delay. A scheduled warm worker remains optional and unapproved. | M5 and M9 verify automatic startup from zero, successful processing and return to zero after drain. Record first-job latency. |
 
@@ -25,7 +25,7 @@ Users upload photos and receive thumbnails asynchronously. Queue depth controls 
 ## Approved decisions — Round 3
 
 - Target Mumbai (ap-south-1). Personal account with promotional credits and Free Tier reported by user. Actual account plan and eligibility remain unverified.
-- USD 0 out of pocket for the entire project supersedes the proposed USD 10 monthly target. Record gross estimated usage and eligible credits separately. Block cloud changes if personal charges are possible. No paid plan upgrades. Verify plan status, expiration, service restrictions, other usage and cleanup costs before deployment. Save examination evidence locally before expiry.
+- The former USD 0 out-of-pocket project rule was removed by the user on 13 December 2026. Preserve the earlier decision in session history. Estimate and communicate relevant gross costs and cleanup exposure for the ESE and obtain operation-specific approvals; credit verification is not a project-wide prerequisite. No paid plan upgrades. Save examination evidence locally before expiry.
 - Dedicated VPC with two public subnets across two availability zones. Fargate tasks use public IPv4 with no inbound rules, restricted egress and no exposed ports. Keep buckets private. No NAT gateway or load balancer. Include IPv4 in cost checks. This design grants no deployment permission.
 - Local tests can proceed after milestone approval. A3 still requires genuine cloud scaling evidence. If coverage fails, seek a university-funded environment with appropriate authorization.
 
@@ -41,7 +41,7 @@ Exam date corrected to 14 December 2026. Prioritize A1–A6 and the five submiss
 | 16–30 | 3 |
 | 31 or more | 4 |
 
-Use 0–4 as the service scaling bounds. These are initial targets, subject to measured tuning. Protect ongoing work during scale-in. Missing metrics do not establish idleness. Check both sides of each threshold, wake from zero and drain. Capture actual desired and running counts separately from targets.
+Use 0–4 as the service scaling bounds. These are initial targets, subject to measured tuning. Protect ongoing work during scale-in. Missing visible data blocks idle scale-in; missing in-flight data is treated as zero. Check both sides of each threshold, wake from zero and drain. Capture actual desired and running counts separately from targets.
 
 - Allow at most three automatic processing attempts per job before manual intervention. Use DynamoDB conditional claims and attempt tracking to prevent duplicate work. Retry transient failures. Configure SQS maxReceiveCount at 3. Receives and completed attempts may differ after crashes. Verify failure reconciliation even if the final worker exits unexpectedly.
 - Route exhausted messages to a DLQ configured for seven days. [Standard SQS retention](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) counts from original enqueue. Display failed status in the UI. Allow authorized administrator retry only while the original is accessible within 24 hours. After expiry require a fresh upload. Test both paths.
@@ -92,10 +92,10 @@ Terraform manages infrastructure including IAM. M4 can exercise the pipeline dir
 | Processing | Keep Python, Pillow, Boto3, Pytest and Docker. Pin a supported runtime after wheel and container tests. Simple local tests, with memory limits needed for decoded pixels. |
 | Storage and delivery | Separate private input and output buckets prevent recursive notifications at the cost of another policy. Use unique immutable keys and standard SQS. [S3 can deliver duplicates](https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html), so make retries safe. |
 | Job coordination | Use on-demand DynamoDB and conditional claims with expiring leases. Derive a stable output key from source identity and settings. This adds recovery logic but avoids a second coordinator. |
-| Scaling | Start with bounded step scaling on the raw visible count. Tune thresholds from measured throughput. Absolute thresholds are easy to demonstrate and require retuning as processing time changes. Require sustained empty visible and in-flight counts for scale-in and handle task interruption. |
+| Scaling | Start with bounded step scaling on the raw visible count. Tune thresholds from measured throughput. Absolute thresholds are easy to demonstrate and require retuning as processing time changes. Require sustained zero visible counts and zero or missing in-flight counts for scale-in and handle task interruption. |
 | Idle capacity | Prefer [minimum zero](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html) between demos. [SQS metrics may lag up to 15 minutes after inactivity](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/monitoring-using-cloudwatch.html). Measure wake-up separately. One scheduled warm task reduces demo delay and adds cost. |
 | Network | Round 3 selects [Fargate public subnets](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html) to avoid recurring NAT costs. Validate egress and IPv4 coverage before use. |
-| API and identity | Keep API Gateway and Lambda for authorization, upload grants, status and downloads. Prefer invited Cognito users for isolation. Adds identity configuration. Direct S3 transfers reduce API traffic and require careful grant scope and CORS. |
+| API and identity | Keep API Gateway and Lambda for authorization, upload grants, status and downloads. Cognito self-service users are isolated by subject. Direct S3 transfers reduce API traffic and require careful grant scope and CORS. |
 | UI | Keep React, TypeScript, Vite and Tailwind. Use bounded polling with backoff for active jobs. Simpler than sockets, with extra requests and some lag. Start monitoring in CloudWatch to avoid exposing AWS access in the UI. |
 | Releases | Keep GitHub Actions, OIDC, Trivy and Gitleaks. Restrict trust to approved repository and environment. Use immutable ECR digests and Terraform-managed revisions. Review adds latency. Verify available approval controls before selecting the deployment gate. |
 

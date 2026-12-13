@@ -12,7 +12,7 @@ Read docs/PROJECT_STATUS.md and docs/REQUIREMENTS.md before work. Resume the act
 
 ## Operating rules
 
-- Hard limit of USD 0 out of pocket. No paid plan upgrades or automatic upgrade triggers. Verify plan, service eligibility, remaining credit, expiry and total exposure before any cloud change or test. Credits and alarms alone cannot guarantee zero spend. If charges are possible, stay local and flag the AWS evidence gap. Target ap-south-1.
+- No paid plan upgrades or automatic upgrade triggers. Estimate and communicate relevant costs, including cleanup, before cloud changes or tests, and obtain the required operation-specific approvals. Credit verification is not a project-wide prerequisite. Target ap-south-1.
 
 - Read-only AWS CLI inspection is permitted. Never print credentials, tokens, signed URLs or private data. Keep state, plans, secrets and machine configuration out of Git. Use least privilege, temporary credentials and separate runtime, execution and deployment roles.
 - Before provisioning, IAM changes, Terraform apply, cloud load tests or deletion, explain the exact operation, account, region, estimated costs and risks. Show the reviewed Terraform plan where applicable. Wait for explicit user approval and any required account owner authorization. Recheck identity and scope before execution. Repeat for changed plans and cleanup. Enforce these gates in CI. Never modify unrelated resources.

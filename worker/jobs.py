@@ -34,6 +34,12 @@ class Jobs:
             ":ttl": {"N": str(new["expires_at"])},
         }
         condition = "attribute_not_exists(job_id)"
+        update = "SET #rev = :next, #job = :job, expires_at = :ttl"
+        names = {"#job": "job", "#rev": "revision"}
+        if old is None and new.get("owner") and type(new.get("created")) is int:
+            values[":library_owner"] = {"S": new["owner"]}
+            values[":library_sort"] = {"S": f"{new['created']:020d}#{job_id}"}
+            update += ", library_owner = :library_owner, library_sort = :library_sort"
         if old is not None:
             condition = "#rev = :old"
             values[":old"] = {"S": old["revision"]}
@@ -41,8 +47,8 @@ class Jobs:
             self.client.update_item(
                 TableName=self.table, Key={"job_id": {"S": job_id}},
                 ConditionExpression=condition,
-                UpdateExpression="SET #rev = :next, #job = :job, expires_at = :ttl",
-                ExpressionAttributeNames={"#job": "job", "#rev": "revision"},
+                UpdateExpression=update,
+                ExpressionAttributeNames=names,
                 ExpressionAttributeValues=values,
             )
         except self.client.exceptions.ConditionalCheckFailedException:

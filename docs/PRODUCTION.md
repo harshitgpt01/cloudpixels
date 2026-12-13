@@ -10,6 +10,6 @@ Production readiness is a separate decision from the exam demo. All checks below
 | Capacity | Agree traffic, latency and error targets before testing. Record cold starts, p95 latency, backlog age, desired and running counts, drain time and errors under an approved load. Test missing metrics and interruption during scale-in. |
 | Operations | Name an operator. Trigger and acknowledge alarms for stalled queues, DLQ, task failures and metadata errors. Rehearse incident response, rollback and cleanup. Agree recovery time, acceptable data loss and log retention. |
 | Delivery | Reproduce from a clean checkout. Verify locked dependencies, image and secret scans, protected approvals, scoped OIDC and deployment of the reviewed plan and digest. Exercise blocked releases and rollback. |
-| Cost | Verify account, region, plan, remaining coverage, expiry, other usage and worst-case exposure including recovery and teardown. Block deployment if any personal spend is possible. |
+| Cost | Verify account and region, estimate exposure including recovery and teardown, communicate costs, and obtain the required operation-specific approvals. |
 
 The zero-worker policy trades response time for cost. If measured wake-up misses the agreed target, revisit the target or capacity with the owner before launch. A funded environment requires separate authorization. A local pass cannot substantiate AWS behavior.
