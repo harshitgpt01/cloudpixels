@@ -1,5 +1,17 @@
 # CloudPixels | Session handoff
 
+## Main branch readiness
+
+PR #1 targets main. GitHub requires an independent approval and five passing checks on the latest revision. At review time no approval was recorded, automatic merging was disabled and CD remained off. Keep the branch rules in place. Verify checks on the final PR commit before merging.
+
+## PR update and delegated sign-in
+
+Pushed 963d023 and 3423cd4 to feature/worker-cd with user approval. All five [hosted checks](https://github.com/harshitgpt01/cloudpixels/actions/runs/49146857126) passed on [PR #1](https://github.com/harshitgpt01/cloudpixels/pull/1) at 3423cd4. No review request, direct message, merge or AWS infrastructure change. Opened interactive sign-in for the delegated profile. Verify the delegated identity and account after authentication before any further account checks. Independent review and operation-specific approvals remain outstanding.
+
+## CD readiness recheck, 13 December 2026
+
+Read-only GitHub inspection confirmed both environments require the intended reviewer, block self-review and administrator bypass, and allow only main. The default immutable OIDC subject prefix matched the repository and owner IDs in the Terraform pattern. Main requires all five checks and one approval. PR #1 was still at 95899fb with no reviews. CD remained disabled. Local commits 963d023 and 3423cd4 passed workflow lint, diff checks and a two-commit secret scan. Obtain push authorization and independent review. Verify delegated access to the friend-owned deployment before considering any AWS plan or release.
+
 ## Offline CD rehearsal, 13 December 2026
 
 Added an account-specific OIDC provider check and expanded mock coverage of the deployer trust, task roles, service and state permissions. Release checks reject absent or enabled administrator bypass and removal of existing resource tags. No additional IAM grants.
