@@ -1,5 +1,5 @@
 variable "publisher" {
-  description = "Leave null until the owner verifies the account, immutable GitHub IDs, environment protections and release approvals."
+  description = "Leave null until the owner verifies the account, GitHub OIDC subject and environment restrictions."
   type = object({
     account_id = string
     owner_id   = string
@@ -75,12 +75,6 @@ resource "aws_iam_role_policy" "publisher" {
         Effect   = "Allow"
         Action   = ["ecr:GetAuthorizationToken"]
         Resource = "*"
-      },
-      {
-        Effect    = "Allow"
-        Action    = ["s3:PutObject"]
-        Resource  = "arn:aws:s3:::${var.name}-state/approvals/consumed/*"
-        Condition = { StringEquals = { "s3:if-none-match" = "*" } }
       },
       {
         Effect = "Allow"

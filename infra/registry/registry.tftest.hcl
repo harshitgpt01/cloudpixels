@@ -89,7 +89,6 @@ run "scoped_publisher" {
   assert {
     condition = jsondecode(aws_iam_role_policy.publisher[0].policy).Statement == [
       { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
-      { Effect = "Allow", Action = ["s3:PutObject"], Resource = "arn:aws:s3:::${var.name}-state/approvals/consumed/*", Condition = { StringEquals = { "s3:if-none-match" = "*" } } },
       {
         Effect   = "Allow"
         Resource = aws_ecr_repository.worker.arn
