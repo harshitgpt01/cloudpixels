@@ -69,6 +69,8 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
+13 December 2026. Tightened the optional role test to check the operator principal, both trust window boundaries, session limit and explicit bucket actions. The former Get* pattern could miss object reads. Access formatting, validation and all four mock runs passed. Adding GetObject in an isolated copy failed bounded_bootstrap as expected. No policy change, AWS operation or push. Next confirm a private prefix, one-hour window and bucket protections, verify zero personal exposure and review the exact plan before seeking separate IAM approval.
+
 13 December 2026. The owner approved the initial IAM sign-in plan. Terraform applied two additions with no changes or deletions. Verified the IAM user and its sign-in policy against state, then verified temporary CLI sign-in by account, ARN and unique user ID. Keep state and login configuration private. No deployment permissions or application resources were created.
 
 13 December 2026. Prepared an optional, time-limited [state bucket role and cost review](INFRASTRUCTURE.md#state-bucket-permissions-and-cost). The role is disabled by default. Local formatting, workflow lint, access validation and four mock access tests passed. Next confirm the private prefix, review window and protection settings, verify cost exposure, and review the exact permission plan before requesting IAM approval. No role, bucket or state migration was applied.

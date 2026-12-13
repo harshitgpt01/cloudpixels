@@ -40,7 +40,9 @@ run "bounded_bootstrap" {
   }
   assert {
     condition = (
-      one(jsondecode(aws_iam_role.bootstrap[0].assume_role_policy).Statement).Principal.AWS == "arn:aws:iam::123456789012:user/cloudpixels-operator" &&
+      aws_iam_role.bootstrap[0].max_session_duration == 3600 &&
+      one(jsondecode(aws_iam_role.bootstrap[0].assume_role_policy).Statement).Principal == { AWS = "arn:aws:iam::123456789012:user/cloudpixels-operator" } &&
+      one(jsondecode(aws_iam_role.bootstrap[0].assume_role_policy).Statement).Condition.DateGreaterThanEquals["aws:CurrentTime"] == "2026-12-13T00:00:00Z" &&
       one(jsondecode(aws_iam_role.bootstrap[0].assume_role_policy).Statement).Condition.DateLessThan["aws:CurrentTime"] == "2026-12-13T01:00:00Z"
     )
     error_message = "Trust only the operator within the approved window."
@@ -52,7 +54,16 @@ run "bounded_bootstrap" {
       s.Condition.DateGreaterThanEquals["aws:CurrentTime"] == "2026-12-13T00:00:00Z" &&
       s.Condition.DateLessThan["aws:CurrentTime"] == "2026-12-13T01:00:00Z" &&
       (contains(s.Action, "s3:CreateBucket") ? s.Condition.StringEquals["s3:LocationConstraint"] == "ap-south-1" : s.Condition.StringEquals["s3:ResourceAccount"] == "123456789012") &&
-      alltrue([for a in s.Action : can(regex("^s3:(Get[A-Za-z]+|CreateBucket|ListBucket|PutBucketPublicAccessBlock|PutBucketVersioning|PutBucketPolicy|PutEncryptionConfiguration)$", a))])
+      (contains(s.Action, "s3:CreateBucket") ? toset(s.Action) == toset(["s3:CreateBucket"]) : toset(s.Action) == toset([
+        "s3:ListBucket", "s3:GetBucketLocation", "s3:GetBucketTagging",
+        "s3:GetBucketAcl", "s3:GetBucketCORS", "s3:GetBucketWebsite",
+        "s3:GetBucketLogging", "s3:GetBucketRequestPayment", "s3:GetBucketObjectLockConfiguration",
+        "s3:GetLifecycleConfiguration", "s3:GetAccelerateConfiguration", "s3:GetReplicationConfiguration",
+        "s3:GetBucketPublicAccessBlock", "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketVersioning", "s3:PutBucketVersioning",
+        "s3:GetEncryptionConfiguration", "s3:PutEncryptionConfiguration",
+        "s3:GetBucketPolicy", "s3:PutBucketPolicy"
+      ]))
     )])
     error_message = "Restrict bucket configuration to Mumbai for one hour without object or deletion grants."
   }
