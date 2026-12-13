@@ -57,7 +57,7 @@ The transform accepts at most 10,000,000 bytes and 25,000,000 pixels. Pass a tup
 Use Terraform 1.15.8. Review the [infrastructure stages and release risks](docs/INFRASTRUCTURE.md). Initialization downloads the locked provider. All test runs use a mocked AWS provider, including simulated applies. No AWS credentials are needed.
 
 ```powershell
-foreach ($stage in 'bootstrap','registry','pipeline') {
+foreach ($stage in 'access','bootstrap','registry','pipeline') {
     terraform "-chdir=infra/$stage" init -backend=false -input=false -lockfile=readonly
     if ($LASTEXITCODE) { throw "Initialization failed for $stage" }
     terraform "-chdir=infra/$stage" fmt -check
@@ -71,4 +71,6 @@ foreach ($stage in 'bootstrap','registry','pipeline') {
 
 This covers the storage and event configuration for A1, A4 and part of A5. Only the input bucket emits events. S3 lifecycle and DynamoDB TTL handle asynchronous cleanup. The worker sets `expires_at` in Unix seconds for 30-day metadata retention. The API must separately enforce access deadlines. The visibility timeout and heartbeat still need live measurements.
 
-The state bucket module exists. Deployment roots and backend migration remain pending. Do not run it against AWS. Mock tests cannot verify delivery, permissions, redrive or scaling in AWS.
+## Deployment status
+
+The initial operator sign-in was verified. The [state bucket role and cost review](docs/INFRASTRUCTURE.md#state-bucket-permissions-and-cost) are proposals. The role is disabled by default. State migration, live delivery, redrive and scaling remain unverified. See the [release runbook](docs/RELEASE.md) before any deployment.

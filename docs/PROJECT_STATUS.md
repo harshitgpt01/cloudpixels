@@ -2,7 +2,7 @@
 
 **13 December 2026 | M0 approved | M2–M5 local checks passed | M8 hosted CI passed | CD tested offline | AWS deployment pending**
 
-Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. Push approval covered the three commits through 64a4eef. No release, deployment or spending approval.
+Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [production review](PRODUCTION.md). Exam on 14 December 2026. The owner authorized sharing the pending repository changes on GitHub. Owner approval for the initial IAM sign-in plan has been used. No further IAM, application deployment or spending approval.
 
 ## Decisions
 
@@ -69,6 +69,12 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
+13 December 2026. The owner approved the initial IAM sign-in plan. Terraform applied two additions with no changes or deletions. Verified the IAM user and its sign-in policy against state, then verified temporary CLI sign-in by account, ARN and unique user ID. Keep state and login configuration private. No deployment permissions or application resources were created.
+
+13 December 2026. Prepared an optional, time-limited [state bucket role and cost review](INFRASTRUCTURE.md#state-bucket-permissions-and-cost). The role is disabled by default. Local formatting, workflow lint, access validation and four mock access tests passed. Next confirm the private prefix, review window and protection settings, verify cost exposure, and review the exact permission plan before requesting IAM approval. No role, bucket or state migration was applied.
+
+## Earlier checks
+
 13 December 2026. Prepared a private, account-checked Terraform plan for the standalone [operator access stage](INFRASTRUCTURE.md). Two additions only, an IAM user and the AWS-managed CLI sign-in policy. No credential, role, infrastructure, change or deletion in scope. Verified username availability, current sign-in actions, provider checksum against the existing lock, formatting, workflow lint, validation and two mocked tests. No apply or push. Await explicit owner approval for this exact plan, then verify identity, policy version, Free plan, username availability and saved checksum again. Password setup, MFA enrollment, additional permissions and deployment remain separate.
 
 13 December 2026. Billing GetCredits confirmed enabled credit, remaining equal to initial and validity through the plan term. Applicable products include ECS, ECR, S3, SQS, DynamoDB, CloudWatch, VPC and data transfer. The Mumbai Fargate on-demand vCPU quota covers four 0.5-vCPU workers. This does not establish service access, available capacity or full cost coverage. Next review delegated access, service restrictions and a bounded cost and cleanup estimate. Keep release disabled pending review and approvals. No AWS changes.
@@ -78,7 +84,7 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 13 December 2026. The owner nominated a reviewer. The public GitHub profile exists, but the integration could not verify repository permissions (HTTP 403). Main remains unprotected and there are no deployment environments. Confirm reviewer eligibility and obtain approval for repository settings before configuration. No invitations, permission changes or AWS operations.
 
 1. M8 hosted CI passed. Review branch protection, environment approvals and rollback controls next. Keep publishing and deployment disabled until approval controls, account scope and budget are verified. M5 needs approved live throughput, wake-up and drain evidence. M4 needs the independent reconciliation trigger, authorized retry and real delivery evidence.
-2. M3 needs authorized live verification of backend locking and scoped access. Use --profile cloudpixels for read-only checks. Keep changes and cloud tests blocked pending delegated credentials, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
+2. M3 needs authorized live verification of backend locking and scoped access. Keep changes and cloud tests blocked pending delegated permissions, cost verification, plan review and explicit approvals. Seek authorized university funding if needed.
 3. Agree log retention, performance and recovery targets and an operations owner before production. Collect genuine A1–A6 evidence only when authorized. Hosted CI evidence exists. Live CD and AWS scaling evidence remain open.
 
 ## Sharing preparation
