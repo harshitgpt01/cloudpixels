@@ -96,7 +96,8 @@ jobs:
           allowed-account-ids: ${{ vars.CLOUDPIXELS_AWS_ACCOUNT_ID }}
           role-session-name: cp-${{ github.run_id }}
       - name: Install pinned AWS SDK
-        run: python3 -m pip install --user --only-binary=:all: -r api/requirements-lambda.txt
+        run: |
+          python3 -m pip install --user --only-binary=:all: -r api/requirements-lambda.txt
       - name: Publish and verify frontend
         run: python3 ci/frontend_delivery.py
   worker_publish:
