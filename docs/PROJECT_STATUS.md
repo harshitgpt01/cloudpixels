@@ -69,6 +69,10 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
+13 December 2026. Opening the AWS console did not refresh owner STS access. Redirected sign-in attempts reported a missing Windows console. Started an interactive login with an isolated, ignored profile configuration. Verify STS and Billing before proceeding. The previously proposed role window has already started. Prepare a fresh plan for a new window before approval. No AWS infrastructure changes or scaling evidence.
+
+13 December 2026. Owner confirmed manually adding AdministratorAccess and authorized renewing the owner CLI session. No permission changes authorized. The owner profile still reported expired during sign-in. Verify the account and credits after browser authentication, then reassess least privilege and the proposed role window before seeking any apply approval. No deployment or load test.
+
 13 December 2026. Deployment requested. Read-only checks matched the operator to local state. Its attached AdministratorAccess policy is outside Terraform's sign-in scope. Confirm its origin and resolve excess access separately. The owner session expired. Free plan active with credit and expiry beyond the exam window, but Billing GetCredits denied operator access. Reverify products, restrictions and full exposure before changes. No matching project prefix in the inspected Mumbai ECS, ECR, queue, table, alarm or scaling inventories, S3 buckets or IAM roles.
 
 Private access plan reviewed for a proposed random prefix and 07:18–08:18 UTC window. Two creates (role and inline policy), no updates or deletes, user tags reported as drift. The plan leaves administrator access in place. Do not apply without resolving access and cost checks, reviewing the current plan and obtaining specific approval. Regenerate if the window changes. No AWS writes, uploads, scaling observations or push. See the [proposed live test](INFRASTRUCTURE.md#proposed-first-live-scaling-run).
