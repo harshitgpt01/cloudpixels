@@ -182,10 +182,10 @@ run "separate_release_role" {
   assert {
     condition = (
       one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "s3:DeleteObject")]) == "arn:aws:s3:::cloudpixels-demo-state/pipeline/terraform.tfstate.tflock" &&
-      one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "s3:GetObjectVersion")]) == "arn:aws:s3:::cloudpixels-demo-state/reviewed/*" &&
+      length([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s if contains(s.Action, "s3:GetObjectVersion")]) == 0 &&
       one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s.Resource if contains(s.Action, "ecs:UpdateService")]) == "arn:aws:ecs:ap-south-1:123456789012:service/cloudpixels-demo-worker/cloudpixels-demo-worker"
     )
-    error_message = "Restrict state lock deletion, reviewed plan reads and service updates."
+    error_message = "Restrict state lock deletion and service updates; do not grant obsolete reviewed plan reads."
   }
   assert {
     condition = one([for s in jsondecode(aws_iam_role_policy.deployer[0].policy).Statement : s if contains(s.Action, "iam:PassRole")]) == {

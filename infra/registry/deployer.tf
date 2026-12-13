@@ -40,12 +40,9 @@ resource "aws_iam_role_policy" "deployer" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["s3:PutObject"], Resource = "${local.state_bucket}/approvals/consumed/*",
-      Condition = { StringEquals = { "s3:if-none-match" = "*" } } },
       { Effect = "Allow", Action = ["ecr:BatchGetImage"], Resource = aws_ecr_repository.worker.arn },
       { Effect = "Allow", Action = ["s3:ListBucket"], Resource = local.state_bucket,
       Condition = { StringLike = { "s3:prefix" = ["pipeline/*", "env:/*"] } } },
-      { Effect = "Allow", Action = ["s3:GetObjectVersion"], Resource = "${local.state_bucket}/reviewed/*" },
       { Effect = "Allow", Action = ["s3:GetObject"], Resource = "${local.state_bucket}/known-good/${local.worker}/*" },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"], Resource = local.state_path },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = "${local.state_path}.tflock" },
