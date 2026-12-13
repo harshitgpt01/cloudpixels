@@ -69,6 +69,8 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
+13 December 2026. M9 local preparation. Added the [offline A3 report](INFRASTRUCTURE.md#offline-scaling-report) to align SQS maxima, ECS counts, alarm transitions and scaling activities in UTC without exposing raw identifiers. Windows passed 70 worker tests and 16 offline checks including seven synthetic report tests. The first unittest run hit sandbox temporary-directory access errors. The rerun outside the sandbox passed. No AWS operations, live evidence or push in this session. Next verify credit eligibility, spending and access controls, then obtain separate plan and test approvals. Check the importer against real exports when available.
+
 13 December 2026. Operator Free Tier check matched the owner-reported balance and confirmed an active Free plan through the demo window. Owner STS remained unavailable and operator Billing GetCredits returned AccessDeniedException. Reconfirm credit expiry and applicable products in the owner console, then review workload eligibility, exposure and a fresh plan. No cloud changes or load test.
 
 13 December 2026. Opening the AWS console did not refresh owner STS access. Redirected sign-in attempts reported a missing Windows console. Started an interactive login with an isolated, ignored profile configuration. Verify STS and Billing before proceeding. The previously proposed role window has already started. Prepare a fresh plan for a new window before approval. No AWS infrastructure changes or scaling evidence.

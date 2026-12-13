@@ -77,6 +77,22 @@ Pending separate owner approval. Use Mumbai, one isolated release at a verified 
 4. Stop submissions on errors, a DLQ message, loss of visibility, scope mismatch or cost uncertainty. At the deadline stop the test and report outstanding work immediately. Continue supervising residual resources and obtain separate approval for any intervention or cleanup.
 5. Retain sanitized raw records under the ignored evidence/raw directory. Plot queue depth and actual desired and running counts against UTC. Require an automatic increase from zero, completed jobs, sustained empty queues and automatic return to zero. Report missing observations and unobserved thresholds. A burst of 31 does not guarantee a sampled backlog of 31 or four running workers. Additional boundary trials require fresh review.
 
+## Offline scaling report
+
+Follow the [README](../README.md#scaling-evidence-a3) after an approved test. Use a new private directory per run under `evidence/raw/`. Preserve original exports, request parameters and checksums separately. Prepare the following UTF-8 files from that run. Do not share raw account, cluster or task identifiers.
+
+| File | Required content |
+|---|---|
+| `run.json` | One JSON object containing `name` (Terraform prefix), `region` (ap-south-1), `commit` (full lowercase Git SHA), `digest` (sha256 plus colon and 64 lowercase hex characters), `start` and `end` (ISO 8601 with offsets). Use whole-minute boundaries, start inclusive and end exclusive, up to one hour per report. |
+| `visible.json` and `inflight.json` | Separate [CloudWatch statistics](https://docs.aws.amazon.com/cli/latest/reference/cloudwatch/get-metric-statistics.html) responses for AWS/SQS ApproximateNumberOfMessagesVisible and ApproximateNumberOfMessagesNotVisible respectively. Select the same work queue, 60-second periods and Maximum. Keep Label and Datapoints. |
+| `ecs.jsonl` | One compact [describe-services](https://docs.aws.amazon.com/cli/latest/reference/ecs/describe-services.html) JSON response per line for the single worker service. Add a top-level `observed` field at capture time with the offset-aware response timestamp. Keep services and failures. Sample every 15 seconds. |
+| `alarms.json` | [Alarm history](https://docs.aws.amazon.com/cli/latest/reference/cloudwatch/describe-alarm-history.html) with state updates for the backlog, idle and dead-letter alarms combined into one AlarmHistoryItems array. Keep HistoryData as the original JSON string. |
+| `activities.json` | Complete ScalingActivities array inside the response object for the worker's [scaling activities](https://docs.aws.amazon.com/autoscaling/application/APIReference/API_ScalingActivity.html). Include unsuccessful activities. |
+
+Keep all pages. Verify account, region, queue dimension, statistic, period and release against the original requests. The exports cannot independently prove all these details. Event timestamps outside the window are ignored. Duplicate or out-of-window count samples are rejected. Queue values mark period starts. ECS samples use observation times. The graph breaks lines across gaps longer than 60 seconds for SQS or 23 seconds for ECS to allow polling jitter. Parentheses in the legend show sample counts.
+
+The report omits free-text causes and identifiers. Inspect private activity causes and alarm actions separately to rule out manual changes. Retain first-job latency, completion checks, oldest age and dead-letter depth alongside the report. Missing data, an empty event list or a successful activity alone cannot establish A3.
+
 ## Proposed M4 recovery rules
 
 - For abandoned uploads, check the immutable input after the upload deadline. Queue reconciliation for an existing valid object if notification was missed. Expire a missing upload with a conditional update. Treat access failures as unknown and retry.

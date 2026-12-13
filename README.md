@@ -32,7 +32,19 @@ Open the printed folder under `.local/` to compare `input.png` (1920 × 1080) an
 - [Object processing](worker/objects.py) matches the event ETag on reads and uses conditional writes to content-addressed keys. A retry can reuse an existing object after a crash. This assumes exclusive worker write access. Direct academic uploads default to thumbnail only. A registered job can specify a custom width and height pair.
 - The job map stores output keys, dimensions, hashes, timestamps and attempt count. Top-level `expires_at` drives TTL. Every job writer must honor the revision condition. An external caller must still supply verified DLQ events or confirmed missing uploads to `reconcile`. No background reconciler runs while the worker count is zero.
 
-Do not deploy from this checkout. Account ownership, cost coverage and production readiness are unverified. See [project rules](AGENTS.md) for approval requirements.
+Deployment remains pending cost verification and approval. See [project rules](AGENTS.md) for approval requirements.
+
+## Scaling evidence (A3)
+
+The [offline report tool](ci/scaling_report.py) converts a [private capture](docs/INFRASTRUCTURE.md#offline-scaling-report) into a UTC timeline and an annotated SVG. It makes no AWS calls. No live scaling result has been collected yet.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s ci
+# Only after collecting the approved run, choose a new destination folder.
+.\.venv\Scripts\python.exe ci/scaling_report.py evidence/raw/run01 .local/report01
+```
+
+Open `.local/report01/scaling.svg` in a browser and compare `timeline.csv` with the source records. Empty cells mean unknown. Review the actual scaling activity causes and job outcomes before drawing conclusions.
 
 ## Container test
 
