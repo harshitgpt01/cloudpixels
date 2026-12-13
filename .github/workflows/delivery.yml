@@ -173,6 +173,6 @@ jobs:
         env:
           PREVIOUS_DIGEST: ${{ steps.previous.outputs.digest }}
         run: |
-          python3 ci/worker_delivery.py rollout "$PREVIOUS_DIGEST"
+          python3 ci/worker_delivery.py rollback "$PREVIOUS_DIGEST"
           aws ecs wait services-stable --cluster "$CLOUDPIXELS_NAME-worker" --services "$CLOUDPIXELS_NAME-worker"
           python3 ci/worker_delivery.py verify "$PREVIOUS_DIGEST"

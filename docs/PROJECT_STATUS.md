@@ -1,5 +1,14 @@
 # CloudPixels | Session handoff
 
+## Upstream CD integration, 14 December 2026
+
+- Checkpointed the intended local CD work at `119b2ee` and merged the upstream worker-CD branch. Resolved workflow conflicts with `delivery.yml` as the only local automatic delivery path and manual rollback in `release.yml`; retired the duplicate upstream callable workflow. Restored the issuer/account check, retained upstream registry boundary tests and added service/digest-specific S3 known-good evidence checks before rollback. The deployer needs read-only access to `known-good/<service>/*`; trusted independent evidence publication and record integrity still require review. Zero running tasks report configuration only and never create a known-good record.
+- Local CI unit tests: 35 passed. Registry Terraform mock tests: 11 passed. The unified rehearsal includes verified-record acceptance, unverified-digest rejection and zero-task behavior, but the full upstream rehearsal scenarios have not yet been ported. No cloud operations, push or delivery activation. Remaining before activation: complete rehearsal coverage, validate real positive plans and OIDC permissions, define/approve evidence ownership and lifecycle, and verify real image processing and rollback.
+
+### Upstream review evidence retained
+
+Upstream PR #1 recorded hosted checks passing at `3423cd4`, including the worker-CD rehearsal, and noted main/environment review settings at that time. These are historical observations and do not establish current settings or a live CD release.
+
 ## CD integration in progress, 14 December 2026
 
 - Backed up staged/unstaged changes and untracked files in private `.local/cd-integration-backup/` before edits. Replaced the local legacy release workflow with manual worker rollback using the same `worker_delivery.py` rollout and verification functions; `delivery.yml` is the sole local automatic worker trigger. Restored upstream's exact OIDC issuer/account precondition and tightened worker plan validation against tag removal. Added post-stabilization running-task digest verification to rollout and rollback.

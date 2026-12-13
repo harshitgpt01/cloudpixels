@@ -56,6 +56,21 @@ def current_digest(account, name, run=subprocess.run):
     return image[len(prefix):]
 
 
+def require_known_good(account, name, digest, run=subprocess.run):
+    """Only independently recorded successful processing evidence authorizes rollback."""
+    identity(account, run)
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
+        raise ValueError('Invalid rollback digest')
+    key = 'known-good/' + name + '-worker/' + digest.split(':')[1] + '.json'
+    with tempfile.TemporaryDirectory() as directory:
+        path = str(Path(directory) / 'evidence.json')
+        command(['aws', 's3api', 'get-object', '--bucket', name + '-state', '--expected-bucket-owner', account, '--key', key, path], run)
+        with open(path) as record:
+            evidence = json.load(record)
+        if evidence.get('digest') != digest or evidence.get('service') != name + '-worker' or evidence.get('processing_verified') is not True or not evidence.get('evidence_reference'):
+            raise ValueError('Rollback digest lacks verified processing evidence')
+
+
 def rollout(account, name, digest, log_days, origin, workdir, run=subprocess.run):
     identity(account,run)
     if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest) or not str(log_days).isdigit(): raise ValueError('Invalid release')
@@ -72,6 +87,9 @@ def main():
     if operation=='publish': print(publish(account,name,os.environ['GITHUB_SHA']))
     elif operation=='current': print(current_digest(account,name))
     elif operation=='rollout': rollout(account,name,sys.argv[2],os.environ['WORKER_LOG_DAYS'],os.environ['VITE_API_BASE_URL'],os.environ['RUNNER_TEMP'])
+    elif operation=='rollback':
+        require_known_good(account, name, sys.argv[2])
+        rollout(account,name,sys.argv[2],os.environ['WORKER_LOG_DAYS'],os.environ['VITE_API_BASE_URL'],os.environ['RUNNER_TEMP'])
     elif operation=='verify':
         digest = sys.argv[2]
         if current_digest(account, name) != digest: raise ValueError('Service image mismatch')

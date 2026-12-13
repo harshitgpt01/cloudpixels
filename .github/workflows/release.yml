@@ -46,6 +46,6 @@ jobs:
           role-session-name: cp-${{ github.run_id }}
       - name: Roll back with a fresh validated plan
         run: |
-          python3 ci/worker_delivery.py rollout "$ROLLBACK_DIGEST"
+          python3 ci/worker_delivery.py rollback "$ROLLBACK_DIGEST"
           aws ecs wait services-stable --cluster "$CLOUDPIXELS_NAME-worker" --services "$CLOUDPIXELS_NAME-worker"
           python3 ci/worker_delivery.py verify "$ROLLBACK_DIGEST"

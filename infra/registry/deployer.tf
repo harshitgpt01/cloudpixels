@@ -46,6 +46,7 @@ resource "aws_iam_role_policy" "deployer" {
       { Effect = "Allow", Action = ["s3:ListBucket"], Resource = local.state_bucket,
       Condition = { StringLike = { "s3:prefix" = ["pipeline/*", "env:/*"] } } },
       { Effect = "Allow", Action = ["s3:GetObjectVersion"], Resource = "${local.state_bucket}/reviewed/*" },
+      { Effect = "Allow", Action = ["s3:GetObject"], Resource = "${local.state_bucket}/known-good/${local.worker}/*" },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"], Resource = local.state_path },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = "${local.state_path}.tflock" },
       { Effect = "Allow", Action = ["ecs:DescribeServices", "ecs:UpdateService", "ecs:ListTagsForResource"],
