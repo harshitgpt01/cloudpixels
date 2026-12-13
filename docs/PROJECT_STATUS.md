@@ -69,6 +69,8 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
+13 December 2026. Operator Free Tier check matched the owner-reported balance and confirmed an active Free plan through the demo window. Owner STS remained unavailable and operator Billing GetCredits returned AccessDeniedException. Reconfirm credit expiry and applicable products in the owner console, then review workload eligibility, exposure and a fresh plan. No cloud changes or load test.
+
 13 December 2026. Opening the AWS console did not refresh owner STS access. Redirected sign-in attempts reported a missing Windows console. Started an interactive login with an isolated, ignored profile configuration. Verify STS and Billing before proceeding. The previously proposed role window has already started. Prepare a fresh plan for a new window before approval. No AWS infrastructure changes or scaling evidence.
 
 13 December 2026. Owner confirmed manually adding AdministratorAccess and authorized renewing the owner CLI session. No permission changes authorized. The owner profile still reported expired during sign-in. Verify the account and credits after browser authentication, then reassess least privilege and the proposed role window before seeking any apply approval. No deployment or load test.
