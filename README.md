@@ -75,4 +75,6 @@ This covers the storage and event configuration for A1, A4 and part of A5. Only 
 
 ## Deployment status
 
+The [worker CD pipeline](docs/RELEASE.md#automatic-release-sequence) can start after all five main-branch checks pass. It stays disabled until the release controls are approved and configured. Separate reviews gate ECR publication and Terraform rollout to ECS. Rollback requires a new reviewed plan. The [release workflow](.github/workflows/release.yml) does not publish the frontend or Lambda functions.
+
 The initial operator sign-in was verified. The [state bucket role and cost review](docs/INFRASTRUCTURE.md#state-bucket-permissions-and-cost) are proposals. The role is disabled by default. State migration, live delivery, redrive and scaling remain unverified. See the [release runbook](docs/RELEASE.md) before any deployment.

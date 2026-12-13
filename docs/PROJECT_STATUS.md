@@ -1,5 +1,17 @@
 # CloudPixels | Session handoff
 
+## Worker CD preparation, 13 December 2026
+
+- Added automatic handoff from successful main CI to separate protected publication and rollout jobs. Both require operation-specific approvals. Rollout checks the same verified image digest against the private approval and Terraform plan. Manual recovery and rollback remain available. See [activation and evidence requirements](RELEASE.md).
+- GitHub reported unprotected main at 370861a, zero active rules and neither release environment. The public job metadata for run 49136702698 matched the five expected names and SHA. New workflow lint, 14 offline release tests and 92 Python application and worker tests passed. No new hosted run, GitHub settings change, AWS write, canary or rollback.
+- Next confirm the deployment account and owner, independent reviewer and permission to publish the branch. Review main protection, environments, OIDC and costs before any activation. A6 needs actual release and rollback evidence.
+
+## Review of main at 370861a, 13 December 2026
+
+- [Hosted run 49136702698](https://github.com/harshitgpt01/cloudpixels/actions/runs/49136702698) passed all five jobs. Local pytest passed 92 tests. No live AWS checks or changes during this review.
+- Reproduced a delayed-worker status issue with mocked storage. An upload at +10 seconds showed expired at +301 seconds before the worker claimed it and changed the status to processing. The browser stops polling on expired. Separate upload grant expiry from confirmed absence and add a delayed-claim regression test.
+- The reported single-image and burst/DLQ captures are absent from this checkout. Recover sanitized evidence from the original machine and reconcile the submission branch with main. Authenticated browser testing, recovery during idle periods and an approved automated deployment and rollback remain open.
+
 ## CI fix prepared, 13 December 2026
 
 - Scoped offline non-root worker container tests to the three worker modules; added a separate Python 3.12 app job covering API, UI server and backfill tests and both Lambda ZIP imports. Added frontend `npm ci`/build and app Terraform validation/mocks with clean-runner ZIP fixtures. Production worker image and disabled CD remain unchanged.

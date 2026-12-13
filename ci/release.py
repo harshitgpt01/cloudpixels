@@ -37,12 +37,35 @@ def github(path):
         return json.load(response)
 
 
+def source(event, payload, op, sha):
+    """A completed workflow alone is insufficient evidence for a release."""
+    if event == "workflow_dispatch":
+        require(payload["inputs"]["operation"] == op)
+        return
+    require(event == "workflow_run" and op in ("publish", "rollout"))
+    run = payload["workflow_run"]
+    require(payload["action"] == "completed" and run["event"] == "push"
+            and run["head_repository"]["full_name"] == REPO and run["head_branch"] == "main"
+            and run["head_sha"] == sha and run["conclusion"] == "success"
+            and run["path"] == ".github/workflows/checks.yml" and run["run_attempt"] == 1)
+    require(type(run["id"]) is int and run["id"] > 0)
+    result = github(f"actions/runs/{run['id']}/attempts/1/jobs?per_page=100")
+    jobs = result["jobs"]
+    require(result["total_count"] == len(jobs) == 5)
+    require({job["name"] for job in jobs} == {"source", "worker", "app", "frontend", "terraform"})
+    require(all(job["conclusion"] == "success" and job["head_sha"] == sha for job in jobs))
+
+
 def protected(op, sha):
     require(op in ("publish", "rollout", "rollback"))
     require(os.environ["GITHUB_REPOSITORY"] == REPO and os.environ["GITHUB_REF"] == "refs/heads/main")
     require(os.environ["GITHUB_RUN_ATTEMPT"] == "1")
     branch = github("branches/main")
     require(branch["protected"] is True and branch["commit"]["sha"] == sha)
+    environment(op)
+
+
+def environment(op):
     path = "environments/cloudpixels-" + ("publish" if op == "publish" else "deploy")
     env = github(path)
     require(any(r["type"] == "required_reviewers" and r.get("prevent_self_review") is True
@@ -69,6 +92,8 @@ def approve(a, op, sha, now):
     require(0 < Decimal(str(a["estimated_usd"])) <= Decimal(str(a["max_total_usd"])))
     if op != "publish":
         require(re.fullmatch("sha256:[a-f0-9]{64}", a["digest"]))
+        if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run":
+            require(op == "rollout" and a["digest"] == os.environ.get("PUBLISHED_DIGEST"))
         require(re.fullmatch("[a-f0-9]{64}", a["plan_sha256"]))
         require(re.fullmatch("[A-Za-z0-9._~-]{1,1024}", a["version"]) and a["version"] != "null")
         require(re.fullmatch("[a-f0-9]{40}", a["image_commit"]))
@@ -118,6 +143,7 @@ def publish(a):
     actual = digest(a, a["commit"])
     require(re.fullmatch("sha256:[0-9a-f]{64}", actual) and ("digest: " + actual).encode() in result)
     print("Verified ECR manifest", actual)
+    return actual
 
 
 def has_unknown(value):
@@ -208,12 +234,34 @@ def deploy(a):
     require(task["family"] == name and container["image"] == repository(a) + "@" + a["digest"])
     verify_tasks(a, service)
     print("Stable ECS service configured at revision", task["revision"])
+    return task["revision"], service["runningCount"]
+
+
+def summary(a, manifest, deployment=None):
+    """Only release identifiers and verified counts belong in the public summary."""
+    require(re.fullmatch("sha256:[a-f0-9]{64}", manifest))
+    lines = [f"### Worker {a['operation']}", f"- Release commit `{a['commit']}`",
+             f"- Image commit `{a['image_commit'] if deployment else a['commit']}`",
+             f"- ECR manifest `{manifest}`"]
+    if deployment:
+        revision, count = deployment
+        require(type(revision) is int and revision > 0 and type(count) is int and count >= 0)
+        lines.extend([f"- Stable ECS revision {revision}", f"- Verified running workers {count}"])
+        if count == 0:
+            lines.append("- Idle service. Only the configuration was verified.")
+        lines.append("- Canary processing requires separate approval and evidence.")
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+        print("\n".join(lines), file=out)
 
 
 def main():
     op, sha = os.environ["OP"], os.environ["GITHUB_SHA"]
+    event = os.environ["GITHUB_EVENT_NAME"]
+    source(event, json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()), op, sha)
     if sys.argv[1] == "preflight":
         protected(op, sha)
+        if event == "workflow_run" and op == "publish":
+            environment("rollout")
         return
     a = json.loads(os.environ["APPROVAL"])
     approve(a, op, sha, datetime.now(timezone.utc))
@@ -226,7 +274,13 @@ def main():
             print("account=" + a["account"], file=out)
         return
     require(sys.argv[1] == "execute" and os.environ["AWS_REGION"] == REGION)
-    (publish if op == "publish" else deploy)(a)
+    if op == "publish":
+        actual = publish(a)
+        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            print("digest=" + actual, file=out)
+        summary(a, actual)
+    else:
+        summary(a, a["digest"], deploy(a))
 
 
 if __name__ == "__main__":
