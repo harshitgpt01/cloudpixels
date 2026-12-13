@@ -10,7 +10,7 @@ from unittest.mock import patch
 import release as r
 
 
-class Gates(unittest.TestCase):
+class ReleaseFixture(unittest.TestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc)
         self.sha = "a" * 40
@@ -48,6 +48,8 @@ class Gates(unittest.TestCase):
         self.jobs = [dict(name=name, conclusion="success", head_sha=self.sha)
                      for name in ("worker", "app", "source", "terraform", "frontend")]
 
+
+class Gates(ReleaseFixture):
     @patch("release.github")
     def test_automatic_source(self, get):
         get.return_value = dict(total_count=5, jobs=self.jobs)
@@ -141,7 +143,8 @@ class Gates(unittest.TestCase):
     def test_protected_main(self, get):
         branch = dict(protected=True, commit=dict(sha=self.sha))
         rule = dict(type="required_reviewers", prevent_self_review=True, reviewers=["reviewer"])
-        env = dict(protection_rules=[rule], deployment_branch_policy=dict(custom_branch_policies=True))
+        env = dict(can_admins_bypass=False, protection_rules=[rule],
+                   deployment_branch_policy=dict(custom_branch_policies=True))
         policies = dict(total_count=1, branch_policies=[dict(name="main", type="branch")])
         get.side_effect = [branch, env, policies]
         r.protected("publish", self.sha)
@@ -150,6 +153,21 @@ class Gates(unittest.TestCase):
             get.side_effect = responses
             with self.assertRaises(ValueError):
                 r.protected("publish", self.sha)
+
+    @patch("release.github")
+    def test_administrator_bypass(self, get):
+        for op in ("publish", "rollout", "rollback"):
+            for settings in ({}, {"can_admins_bypass": True}):
+                get.return_value = settings
+                with self.subTest(op=op, settings=settings), self.assertRaises(ValueError):
+                    r.environment(op)
+
+    def test_reject_tag_removal(self):
+        for change in (self.service, self.task):
+            change["before"]["tags_all"] = {"preexisting": "keep"}
+            with self.assertRaises(ValueError):
+                r.review(self.plan, self.a)
+            del change["before"]["tags_all"]
 
     @patch("release.protected")
     @patch("release.aws")

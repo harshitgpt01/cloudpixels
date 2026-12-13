@@ -46,4 +46,50 @@ After stabilization the job checks the configured revision, lists service tasks 
 
 ## Offline verification
 
-Run `python -m unittest discover -s ci` and the checks in [delivery review](DELIVERY.md). The synthetic fixtures exercise denial cases and a mocked saved-plan application. They cannot establish live IAM permissions, backend access, hosted environment enforcement or the exact shape of a provider-generated release diff. Investigate any rejected plan privately. Do not loosen the gate to bypass review.
+From the repository root, use Python 3.12 or later. These commands use the standard library only.
+
+```powershell
+python ci/test_rehearsal.py
+python -m unittest discover -s ci
+```
+
+The [rehearsal](../ci/test_rehearsal.py) runs the preflight, role selection and execution paths in [release.py](../ci/release.py). It substitutes in-memory responses for GitHub, AWS, Terraform and Docker. It blocks network calls through the release HTTP client and blocks subprocess execution. It makes no requests for real credentials. All approvals, checks, image digests, roles and service revisions in this demo are synthetic.
+
+### Two-minute presentation
+
+1. Open [the release workflow](../.github/workflows/release.yml) and show the successful-main trigger. Point to the two separate approval environments in [the worker operation](../.github/workflows/worker-operation.yml). A passing pull request alone cannot publish a worker.
+2. Run the rehearsal. Read the first scenario from top to bottom. Publication stores image B while revision 1 still serves A. Rollout uses the verified digest of B at revision 2. Rollback uses a separately reviewed plan to restore image A at revision 3. Restoring an older image creates a new revision.
+3. Show the rejection scenarios. An unverified rollback leaves B in place. A changed plan blocks apply. A stale running image after apply blocks success reporting. In the last case the service may already have changed, so investigate before requesting another deployment.
+4. Finish with the [evidence checklist](#live-evidence-checklist). State explicitly that this demonstration validates release logic offline. It does not demonstrate an AWS release.
+
+### OIDC and IAM checks
+
+With the locked Terraform providers already initialized, run the following offline checks. The Terraform test files use mock AWS providers. Stop if initialization is missing and follow the [local setup](../README.md#local-infrastructure-checks) in a clean checkout.
+
+```powershell
+foreach ($stage in 'bootstrap','registry','pipeline') {
+    terraform "-chdir=infra/$stage" validate
+    if ($LASTEXITCODE) { throw "Invalid stage $stage" }
+    terraform "-chdir=infra/$stage" test
+    if ($LASTEXITCODE) { throw "Mock tests failed for $stage" }
+}
+```
+
+The [issuer](../infra/bootstrap/github.tf) and both registry roles default to disabled. Reuse an approved provider if present. Before activation compare the account, [GitHub subject format](https://docs.github.com/en/actions/reference/security/oidc), numeric repository and owner IDs, audience and environment names with the trust conditions. The [registry tests](../infra/registry/registry.tftest.hcl) check the exact issuer ARN, separate environment subjects, lock and plan paths, worker service and [role passing](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html) for the runtime and execution roles. No new IAM privileges are needed for this rehearsal.
+
+The environment check must receive an explicit false value for `can_admins_bypass` for both stages of an automatic release. A missing value blocks release. Verify the actual response with the workflow token before enabling CD. Keep the gate intact if GitHub omits a field or denies a read.
+
+### Live evidence checklist
+
+Keep the following separate from rehearsal output. Use sanitized records and exclude credentials, private approval data, state and binary plans.
+
+| Evidence | Record after an authorized run |
+|---|---|
+| Revision and CI | Main commit, five successful jobs, checks and release run links, UTC timestamps |
+| Publication | Approved scope, immutable tag, verified ECR digest and scan result |
+| Promotion | Reviewed change summary, stable ECS revision, desired and running counts, observed running digest |
+| Canary | Separately approved synthetic image, processing result, decoded thumbnail dimensions and checksum, drain time |
+| Rollback | Known-good source and digest, independent approval, new ECS revision, matching runtime digest and repeated canary |
+| Closure | Remaining resources, cleanup approval and follow-up cost reconciliation |
+
+An idle service only confirms configuration. The existing [delivery review](DELIVERY.md) describes the remaining live checks.

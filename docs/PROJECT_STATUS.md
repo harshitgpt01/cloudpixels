@@ -1,5 +1,22 @@
 # CloudPixels | Session handoff
 
+## Offline CD rehearsal, 13 December 2026
+
+Added an account-specific OIDC provider check and expanded mock coverage of the deployer trust, task roles, service and state permissions. Release checks reject absent or enabled administrator bypass and removal of existing resource tags. No additional IAM grants.
+
+The [offline demo](RELEASE.md#offline-verification) exercised publication, rollout, rollback and three denial cases. Local workflow lint, 20 release tests including four demo cases, 92 application and worker tests, recursive Terraform formatting and 23 Terraform mocks passed (5 bootstrap, 9 registry, 9 pipeline). The AWS provider warned about existing DynamoDB hash_key and range_key deprecations. No AWS calls, hosted run, push, merge or settings changes during this rehearsal.
+
+Next obtain permission to update PR #1 and rerun hosted CI. Verify deployment bypass is disabled, obtain independent review and verify the intended account, OIDC, exact plans and cost coverage with the owner before activation. A6 still requires a real authorized release, canary and rollback.
+
+## GitHub protection verification
+
+Read-only checks confirmed an active main ruleset with one approval, all five strict checks and no bypass entries. Both environments are main-only with the intended reviewer and self-review blocked. Publishing blocks administrator bypass. Deployment still permits it. PR #1 has five passing checks and no reviews. Disable deploy administrator bypass and obtain an independent review. CD remains off. No GitHub settings or AWS changes made.
+
+## Worker CD pull request, 13 December 2026
+
+- User selected the existing friend-owned deployment and friend as independent reviewer. Pushed feature/worker-cd at 95899fb and opened [PR #1](https://github.com/harshitgpt01/cloudpixels/pull/1). [Hosted PR checks](https://github.com/harshitgpt01/cloudpixels/actions/runs/49143257766) passed. No merge or deployment.
+- Read-only inspection found one other direct collaborator, unprotected main, no release environments and CD disabled. The friend-terraform profile was unavailable here. Next obtain approval for repository protections and verify delegated account access, the cost envelope, OIDC and exact plans before activation. No AWS changes.
+
 ## Worker CD preparation, 13 December 2026
 
 - Added automatic handoff from successful main CI to separate protected publication and rollout jobs. Both require operation-specific approvals. Rollout checks the same verified image digest against the private approval and Terraform plan. Manual recovery and rollback remain available. See [activation and evidence requirements](RELEASE.md).

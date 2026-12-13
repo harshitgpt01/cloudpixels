@@ -68,6 +68,7 @@ def protected(op, sha):
 def environment(op):
     path = "environments/cloudpixels-" + ("publish" if op == "publish" else "deploy")
     env = github(path)
+    require(env.get("can_admins_bypass") is False)
     require(any(r["type"] == "required_reviewers" and r.get("prevent_self_review") is True
                 and r.get("reviewers") for r in env["protection_rules"]))
     require(env["deployment_branch_policy"]["custom_branch_policies"] is True)
@@ -179,9 +180,9 @@ def review(plan, a):
     require(service["after"]["cluster"] == f"arn:aws:ecs:{REGION}:{a['account']}:cluster/{name}")
     require(service["after_unknown"]["task_definition"] is True)
     only_fields(service, {"task_definition", "tags_all"})
-    require(not service["after"].get("tags_all"))
+    require(not service["before"].get("tags_all") and not service["after"].get("tags_all"))
     only_fields(task, {"container_definitions", "arn", "arn_without_revision", "revision", "id", "tags_all"})
-    require(not task["after"].get("tags") and not task["after"].get("tags_all"))
+    require(not task["before"].get("tags_all") and not task["after"].get("tags") and not task["after"].get("tags_all"))
     old, = json.loads(task["before"]["container_definitions"])
     new, = json.loads(task["after"]["container_definitions"])
     image = repository(a) + "@" + a["digest"]
