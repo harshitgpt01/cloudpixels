@@ -67,6 +67,16 @@ After local setup, run `.\.venv\Scripts\python.exe -m tests.local_baseline` in P
 
 For authorized A3 evidence, agree a maximum fixture count, elapsed time, abort conditions and cleanup authority first. Capture one UTC timeline with queue samples, alarm transitions, scaling activity, desired and running counts, first completion and drain time. Include a wake from zero, both sides of every boundary and a protected in-flight job. Record absent samples as unknown. No manual desired-count changes are allowed in the evidence window.
 
+## Proposed first live scaling run
+
+Pending separate owner approval. Use Mumbai, one isolated release at a verified digest, one day of logs, and a maximum of 31 synthetic PNG uploads of at most 100 KB each. Use distinct immutable keys. Allow 30 minutes of supervised observation. This time limit does not stop billing or terminate workers. Review intervention permissions and a separate cleanup plan before starting.
+
+1. Verify the active account, plan, coverage, approved release, scaling bounds and empty queues. Confirm zero desired, pending and running tasks. Save the starting UTC time, commit, image digest, alarm states and scaling history. Stop if any unrelated work is present.
+2. Submit one burst and record acknowledgements. Do not replenish the queue, manually change capacity or consume messages to inspect them. Record ECS desired, pending and running counts every 15 seconds. Preserve the actual observation timestamps.
+3. Retrieve one-minute CloudWatch maxima for visible and in-flight work, oldest age, DLQ depth, alarm history and Application Auto Scaling activities. Keep the original UTC periods and distinguish missing samples from zeros. Match worker starts and first completion to uploads. Compare each successful job with its decoded output.
+4. Stop submissions on errors, a DLQ message, loss of visibility, scope mismatch or cost uncertainty. At the deadline stop the test and report outstanding work immediately. Continue supervising residual resources and obtain separate approval for any intervention or cleanup.
+5. Retain sanitized raw records under the ignored evidence/raw directory. Plot queue depth and actual desired and running counts against UTC. Require an automatic increase from zero, completed jobs, sustained empty queues and automatic return to zero. Report missing observations and unobserved thresholds. A burst of 31 does not guarantee a sampled backlog of 31 or four running workers. Additional boundary trials require fresh review.
+
 ## Proposed M4 recovery rules
 
 - For abandoned uploads, check the immutable input after the upload deadline. Queue reconciliation for an existing valid object if notification was missed. Expire a missing upload with a conditional update. Treat access failures as unknown and retry.

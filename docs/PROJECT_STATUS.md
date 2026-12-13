@@ -69,6 +69,10 @@ Read [instructions](../AGENTS.md), [requirements](REQUIREMENTS.md) and [producti
 
 ## Resume here
 
+13 December 2026. Deployment requested. Read-only checks matched the operator to local state. Its attached AdministratorAccess policy is outside Terraform's sign-in scope. Confirm its origin and resolve excess access separately. The owner session expired. Free plan active with credit and expiry beyond the exam window, but Billing GetCredits denied operator access. Reverify products, restrictions and full exposure before changes. No matching project prefix in the inspected Mumbai ECS, ECR, queue, table, alarm or scaling inventories, S3 buckets or IAM roles.
+
+Private access plan reviewed for a proposed random prefix and 07:18–08:18 UTC window. Two creates (role and inline policy), no updates or deletes, user tags reported as drift. The plan leaves administrator access in place. Do not apply without resolving access and cost checks, reviewing the current plan and obtaining specific approval. Regenerate if the window changes. No AWS writes, uploads, scaling observations or push. See the [proposed live test](INFRASTRUCTURE.md#proposed-first-live-scaling-run).
+
 13 December 2026. Tightened the optional role test to check the operator principal, both trust window boundaries, session limit and explicit bucket actions. The former Get* pattern could miss object reads. Access formatting, validation and all four mock runs passed. Adding GetObject in an isolated copy failed bounded_bootstrap as expected. No policy change, AWS operation or push. Next confirm a private prefix, one-hour window and bucket protections, verify zero personal exposure and review the exact plan before seeking separate IAM approval.
 
 13 December 2026. The owner approved the initial IAM sign-in plan. Terraform applied two additions with no changes or deletions. Verified the IAM user and its sign-in policy against state, then verified temporary CLI sign-in by account, ARN and unique user ID. Keep state and login configuration private. No deployment permissions or application resources were created.
